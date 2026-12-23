@@ -1,4 +1,4 @@
-import { useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -64,15 +64,22 @@ export function PlacePicker({
 
   const lookupPoint = getLookupPoint(state);
   const lookup = usePlaceAt(lookupPoint);
-  const description = describePlace(state, lookup.data);
-  const { place } = description;
-  const addressBefore = lookup.data?.address ?? null;
+  const description = describePlace(state, lookup.data, lookup.isError);
+  const { place, isUnverified } = description;
+  const addressBefore = lookup.isPending ? undefined : (lookup.data?.address ?? null);
   const attribution = lookup.data?.attribution ?? state.keptAddress?.attribution;
   const isLocating = state.location === 'finding';
 
+  // The server may answer while the phone is still being located.
+  const latestAddressBefore = useRef(addressBefore);
+  useEffect(() => {
+    latestAddressBefore.current = addressBefore;
+  }, [addressBefore]);
+
   const goToMyLocation = async () => {
     dispatch({ type: 'locating' });
-    dispatch({ type: 'located', position: await getDevicePosition(), addressBefore });
+    const position = await getDevicePosition();
+    dispatch({ type: 'located', position, addressBefore: latestAddressBefore.current });
   };
 
   return (
@@ -125,10 +132,11 @@ export function PlacePicker({
             </Pressable>
             <PlaceNotices
               description={description}
-              hasFailed={!state.isMoving && lookup.isError && !place}
               locationProblem={LOCATION_PROBLEMS[state.location]}
               onRetry={() => void lookup.refetch()}
-              onDistrictChange={(district) => dispatch({ type: 'districtChosen', district })}
+              onDistrictChange={(district) =>
+                dispatch({ type: 'districtChosen', district, isGuess: isUnverified })
+              }
               onUseAddressAtPin={() => dispatch({ type: 'pinAddressUsed' })}
             />
           </View>

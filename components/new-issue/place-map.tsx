@@ -32,6 +32,8 @@ const toRegion = ({ latitude, longitude }: Point, delta: number): Region => ({
   longitudeDelta: delta,
 });
 
+const isNear = (a: Point, b: Point) => getDistanceMeters(a, b) <= MOVING_METERS;
+
 /** A map that moves under a fixed pin. */
 export function PlaceMap({ target, onMoveStart, onMoveEnd }: PlaceMapProps) {
   const headColor = useThemeColor({}, 'accent');
@@ -55,15 +57,22 @@ export function PlaceMap({ target, onMoveStart, onMoveEnd }: PlaceMapProps) {
 
   const handleChange = (region: Region) => {
     if (isMoving.current || !stoppedAt.current) return;
-    if (getDistanceMeters(stoppedAt.current, region) <= MOVING_METERS) return;
+    if (isNear(stoppedAt.current, region)) return;
     isMoving.current = true;
     onMoveStart();
   };
 
   const handleChangeComplete = ({ latitude, longitude }: Region) => {
     const center = { latitude, longitude };
+    const isFirstStop = !stoppedAt.current;
     isMoving.current = false;
     stoppedAt.current = center;
+
+    // Before the map is ready, it ignores being sent somewhere and opens where it began.
+    if (isFirstStop && isNear(initialRegion, center) && target && !isNear(target, center)) {
+      map.current?.animateToRegion(toRegion(target, CLOSE_DELTA), 0);
+      return;
+    }
     onMoveEnd(center);
   };
 

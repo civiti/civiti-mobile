@@ -1,3 +1,4 @@
+import { Localization } from '@/constants/localization';
 import { isPrecise, type DraftPlace } from '@/store/issue-draft';
 import type { PlaceAtPoint, PlaceSuggestion } from '@/types/places';
 import type { DevicePosition, LocationProblem } from '@/utils/device-position';
@@ -37,7 +38,11 @@ export type PlaceState = {
     attribution: string | null;
   } | null;
   /** The sector tapped near a border, or saved earlier. Holds until the pin moves. */
-  chosenDistrict: string | null;
+  chosenDistrict: {
+    name: string;
+    /** Chosen because the server did not answer. Its answer replaces it. */
+    isGuess: boolean;
+  } | null;
   location: 'idle' | 'finding' | LocationProblem;
 };
 
@@ -45,13 +50,16 @@ export type PlaceAction =
   /** The map started to slide. */
   | { type: 'left' }
   /** The map stopped, moved by the user or by the app. */
-  | { type: 'moved'; to: Point; addressBefore: string | null }
+  | { type: 'moved'; to: Point; addressBefore: AddressBefore }
   | { type: 'picked'; suggestion: PlaceSuggestion; attribution: string }
   | { type: 'typed'; address: string }
   | { type: 'pinAddressUsed' }
-  | { type: 'districtChosen'; district: string }
+  | { type: 'districtChosen'; district: string; isGuess: boolean }
   | { type: 'locating' }
-  | { type: 'located'; position: DevicePosition; addressBefore: string | null };
+  | { type: 'located'; position: DevicePosition; addressBefore: AddressBefore };
+
+/** What the server said about the point that is being left. Undefined before it answers. */
+type AddressBefore = string | null | undefined;
 
 // ─── State ──────────────────────────────────────────────────────
 
@@ -81,7 +89,7 @@ export function getStartState({
     keptAddress: initialPlace?.address
       ? { text: initialPlace.address, at: point, isSaved: true, attribution: null }
       : null,
-    chosenDistrict: initialPlace?.district || null,
+    chosenDistrict: initialPlace?.district ? { name: initialPlace.district, isGuess: false } : null,
     location: 'idle',
   };
 }
@@ -90,9 +98,13 @@ export function getStartState({
 const isAtTarget = ({ anchor, target }: PlaceState): boolean =>
   isSamePlace(anchor, target?.point ?? null);
 
-/** A saved address that only repeated what the pin said follows the pin again. */
-function keepAddress({ keptAddress }: PlaceState, addressBefore: string | null) {
-  return keptAddress?.isSaved && keptAddress.text === addressBefore ? null : keptAddress;
+/**
+ * A saved address that only repeated what the pin said follows the pin again. So does one
+ * that may have: next to another pin, a wrong address is worse than a new one.
+ */
+function keepAddress({ keptAddress }: PlaceState, addressBefore: AddressBefore) {
+  if (!keptAddress?.isSaved) return keptAddress;
+  return addressBefore === undefined || addressBefore === keptAddress.text ? null : keptAddress;
 }
 
 /**
@@ -141,7 +153,7 @@ export function placeReducer(state: PlaceState, action: PlaceAction): PlaceState
     case 'pinAddressUsed':
       return { ...state, keptAddress: null };
     case 'districtChosen':
-      return { ...state, chosenDistrict: action.district };
+      return { ...state, chosenDistrict: { name: action.district, isGuess: action.isGuess } };
     case 'locating':
       return { ...state, location: 'finding' };
     case 'located': {
@@ -174,17 +186,26 @@ export type PlaceDescription = {
   place: DraftPlace | null;
   address: string | null;
   district: string | null;
-  /** The sectors to choose from near a border, otherwise empty. */
-  districtOptions: string[];
+  /** The sectors to choose from, near a border or without an answer. Otherwise empty. */
+  districtOptions: readonly string[];
   /** What the server found at the pin, when the user kept another address. */
   addressAtPin: string | null;
   isOutside: boolean;
+  /** The server did not answer, so the user has to say what is at the pin. */
+  isUnverified: boolean;
   /** The pin is probably not exactly at the problem yet. */
   needsMove: boolean;
 };
 
-/** Puts together what the user chose and `answer`, what the server said about the lookup point. */
-export function describePlace(state: PlaceState, answer: PlaceAtPoint | undefined): PlaceDescription {
+/**
+ * Puts together what the user chose and `answer`, what the server said about the lookup
+ * point. `hasFailed`: there is no answer, and none will come by itself.
+ */
+export function describePlace(
+  state: PlaceState,
+  answer: PlaceAtPoint | undefined,
+  hasFailed = false,
+): PlaceDescription {
   const { pin, anchor, keptAddress, chosenDistrict } = state;
   const found = state.isMoving ? undefined : answer;
   const target = !state.isMoving && isAtTarget(state) ? state.target : null;
@@ -194,21 +215,30 @@ export function describePlace(state: PlaceState, answer: PlaceAtPoint | undefine
   const foundDistricts = found?.district ? [found.district, ...found.nearbyDistricts] : [];
   // A sector chosen earlier only counts when the pin can really be in it.
   const districtHere = found
-    ? (foundDistricts.find((district) => district === chosenDistrict) ?? found.district)
-    : chosenDistrict;
+    ? (foundDistricts.find((name) => name === chosenDistrict?.name && !chosenDistrict.isGuess) ??
+      found.district)
+    : (chosenDistrict?.name ?? null);
   const district = state.isMoving ? null : (target?.district ?? districtHere);
+  const place = pin && address && district ? { ...pin, address, district } : null;
+  const isUnverified =
+    hasFailed && !state.isMoving && (!place || chosenDistrict?.isGuess === true);
 
   const hasMovedSince = keptAddress != null && !isSamePlace(keptAddress.at, anchor);
   const isStreetOnly = !keptAddress && found?.address != null && !found.houseNumber;
 
   return {
-    place: pin && address && district ? { ...pin, address, district } : null,
+    place,
     address,
     district,
-    districtOptions: found?.nearDistrictBorder ? foundDistricts : [],
+    districtOptions: isUnverified
+      ? Localization.register.districts
+      : found?.nearDistrictBorder
+        ? foundDistricts
+        : [],
     addressAtPin:
       hasMovedSince && found?.address && found.address !== address ? found.address : null,
     isOutside,
+    isUnverified,
     needsMove: !isOutside && (!pin || (target != null && (!target.isExact || isStreetOnly))),
   };
 }

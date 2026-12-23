@@ -61,7 +61,6 @@ export function PlaceCard({ description, isFinding, onSearch }: PlaceCardProps) 
 
 type PlaceNoticesProps = {
   description: PlaceDescription;
-  hasFailed: boolean;
   /** Why the phone's own location is missing, after the user asked for it. */
   locationProblem: string | null;
   onRetry: () => void;
@@ -72,17 +71,17 @@ type PlaceNoticesProps = {
 /** What may still be wrong with the place. Nothing at all when it looks right. */
 export function PlaceNotices({
   description,
-  hasFailed,
   locationProblem,
   onRetry,
   onDistrictChange,
   onUseAddressAtPin,
 }: PlaceNoticesProps) {
   const colors = Colors[useColorScheme() ?? 'light'];
-  const { district, districtOptions, addressAtPin, isOutside, needsMove } = description;
+  const { district, districtOptions, addressAtPin, isOutside, isUnverified, needsMove } =
+    description;
 
-  const isNearBorder = districtOptions.length > 0;
-  if (!isNearBorder && !isOutside && !hasFailed && !locationProblem && !addressAtPin && !needsMove) {
+  const canChooseDistrict = districtOptions.length > 0;
+  if (!canChooseDistrict && !isOutside && !locationProblem && !addressAtPin && !needsMove) {
     return null;
   }
 
@@ -90,7 +89,7 @@ export function PlaceNotices({
     <Card>
       {isOutside ? <ThemedText type="caption">{text.outsideArea}</ThemedText> : null}
 
-      {hasFailed ? (
+      {isUnverified ? (
         <>
           <ThemedText type="caption" style={{ color: colors.error }}>
             {text.addressFailed}
@@ -111,9 +110,11 @@ export function PlaceNotices({
         </ThemedText>
       ) : null}
 
-      {isNearBorder ? (
+      {canChooseDistrict ? (
         <>
-          <ThemedText type="caption">{text.nearBorder}</ThemedText>
+          <ThemedText type="caption">
+            {isUnverified ? text.chooseDistrict : text.nearBorder}
+          </ThemedText>
           <View style={styles.chips} accessibilityRole="radiogroup">
             {districtOptions.map((option) => {
               const isSelected = option === district;

@@ -20,7 +20,7 @@ jest.mock('react-native-maps', () => {
   }
   return { __esModule: true, default: MapView };
 });
-const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockRouter = { navigate: jest.fn(), back: jest.fn() };
 const mockRedirect = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -171,6 +171,24 @@ describe('search', () => {
     });
   });
 
+  it('goes to a suggestion that was picked before the map was ready', async () => {
+    await open({ startPosition: null });
+    await type('resita 14');
+    await fireEvent.press(await screen.findByText(suggestion.label));
+    // The real map ignores a move before it is ready, and then opens on the city.
+    await stopMap({ latitude: 44.4268, longitude: 26.1025 });
+    expect(mockAnimateToRegion).toHaveBeenCalledTimes(2);
+    await arrive();
+
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith({
+      latitude: expect.closeTo(suggestion.latitude, 5),
+      longitude: expect.closeTo(suggestion.longitude, 5),
+      address: suggestion.address,
+      district: 'Sector 4',
+    });
+  });
+
   it('asks once after a pause, near the middle of the map', async () => {
     await open();
     await screen.findByText(answer.address!);
@@ -290,6 +308,18 @@ describe('moving the map', () => {
     });
   });
 
+  it('back to where it opened counts too, after a suggestion was picked', async () => {
+    await open();
+    await screen.findByText(answer.address!);
+    await stopMap(PHOTO_SPOT);
+    await pickSuggestion();
+    await arrive();
+    await moveMap(PHOTO_SPOT);
+    await screen.findByText(text.addressAtPin(answer.address!));
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ ...PHOTO_SPOT, district: 'Sector 1' }));
+  });
+
   it('blocks a place outside the city', async () => {
     const outside = { ...answer, inServiceArea: false, district: null, address: null };
     jest.mocked(getPlaceAt).mockResolvedValue(outside);
@@ -307,6 +337,84 @@ describe('moving the map', () => {
     jest.mocked(getPlaceAt).mockResolvedValue(answer);
     await fireEvent.press(screen.getByText(Localization.actions.retry));
     expect(await screen.findByText(answer.address!)).toBeOnTheScreen();
+  });
+
+  it('takes a saved address along before the server has said whether it came from the pin', async () => {
+    jest
+      .mocked(getPlaceAt)
+      .mockImplementation(({ latitude }) =>
+        latitude > 44.44 ? Promise.resolve(other) : new Promise(() => undefined),
+      );
+    await open({ initialPlace: { ...PHOTO_SPOT, address: answer.address!, district: 'Sector 1' } });
+    await moveMap(ELSEWHERE);
+    await screen.findByText(other.address!);
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith({
+      ...ELSEWHERE,
+      address: other.address,
+      district: 'Sector 2',
+    });
+  });
+});
+
+describe('without a connection', () => {
+  beforeEach(() => {
+    jest.mocked(getPlaceAt).mockRejectedValue(new NetworkError());
+    jest.mocked(suggestPlaces).mockRejectedValue(new NetworkError());
+  });
+  const typeAddress = async (address: string) => {
+    await openSearch(text.searchPlaceholder);
+    await type(address);
+    await fireEvent.press(await screen.findByText(text.useTypedAddress(address)));
+  };
+
+  it('goes on with a typed address and a chosen sector', async () => {
+    await open();
+    await screen.findByText(text.chooseDistrict);
+    expect(screen.getAllByRole('radio')).toHaveLength(6);
+    await typeAddress('Strada Reșița 14');
+    expectBlocked();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sector 4' }));
+    expect(screen.getByRole('radio', { name: 'Sector 4' })).toBeChecked();
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith({
+      ...PHOTO_SPOT,
+      address: 'Strada Reșița 14',
+      district: 'Sector 4',
+    });
+  });
+
+  it('keeps a saved address when the map moves, because nothing better is known', async () => {
+    const saved = { ...PHOTO_SPOT, address: 'Intrarea din spate', district: 'Sector 1' };
+    await open({ initialPlace: saved });
+    await waitFor(() => expect(client.getQueryCache().getAll()[0].state.status).toBe('error'));
+    await act(async () => undefined);
+    await moveMap(ELSEWHERE);
+    await screen.findByText(text.chooseDistrict);
+    expect(screen.getByText(saved.address)).toBeOnTheScreen();
+  });
+
+  it('forgets the chosen sector when the pin moves or the server answers', async () => {
+    await open();
+    await screen.findByText(text.chooseDistrict);
+    await typeAddress('Strada Reșița 14');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sector 4' }));
+    await moveMap(ELSEWHERE);
+    await screen.findByText(text.chooseDistrict);
+    expect(screen.getByRole('radio', { name: 'Sector 4' })).not.toBeChecked();
+    expectBlocked();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sector 4' }));
+    jest.mocked(getPlaceAt).mockResolvedValue(other);
+    await fireEvent.press(screen.getByText(Localization.actions.retry));
+    await waitFor(() => expect(screen.queryByText(text.chooseDistrict)).toBeNull());
+    await confirm();
+    expect(onConfirm).toHaveBeenCalledWith({
+      ...ELSEWHERE,
+      address: 'Strada Reșița 14',
+      district: 'Sector 2',
+    });
   });
 });
 
@@ -381,6 +489,25 @@ describe('my location', () => {
     expect(getPlaceAt).toHaveBeenCalledTimes(2);
   });
 
+  it('knows an answer that came while the phone was being located', async () => {
+    let answerAt = (_: PlaceAtPoint) => undefined as void;
+    let finish = (_: DevicePosition) => undefined as void;
+    jest
+      .mocked(getPlaceAt)
+      .mockImplementationOnce(() => new Promise((resolve) => (answerAt = resolve)));
+    jest.mocked(getDevicePosition).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const written = { ...PHOTO_SPOT, address: 'Intrarea din spate', district: 'Sector 1' };
+    await open({ initialPlace: written });
+    await goToMyLocation();
+    await act(async () => answerAt(answer));
+    await screen.findByText(attribution);
+    await act(async () => finish({ ...ELSEWHERE, accuracy: 5 }));
+
+    // Not the address of the pin, so it was written by hand.
+    await screen.findByText(text.addressAtPin(other.address!));
+    expect(screen.getByText('Intrarea din spate')).toBeOnTheScreen();
+  });
+
   it.each([
     ['denied', text.locationDenied],
     ['off', text.locationOff],
@@ -423,7 +550,7 @@ describe('the place screen', () => {
     await screen.findByText(answer.address!);
     await confirm();
     expect(mockDraft.setPlace).toHaveBeenCalledWith(expect.objectContaining(PHOTO_SPOT));
-    expect(mockRouter.push).toHaveBeenCalledWith('/new-issue/details');
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/new-issue/details');
   });
 
   it('goes back to the camera when there are no photos, but only once the draft is loaded', async () => {

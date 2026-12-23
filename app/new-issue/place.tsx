@@ -17,7 +17,7 @@ export default function PlaceScreen() {
       startPosition={getStartPosition(draft.photos)}
       onConfirm={(place) => {
         setPlace(place);
-        router.push('/new-issue/details');
+        router.navigate('/new-issue/details');
       }}
       onBack={() => router.back()}
     />

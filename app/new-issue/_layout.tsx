@@ -13,7 +13,8 @@ export default function NewIssueLayout() {
     <IssueDraftProvider key={user.id} userId={user.id}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="place" />
+        {/* iOS would otherwise take a drag on the map for a swipe back. The edge still works. */}
+        <Stack.Screen name="place" options={{ fullScreenGestureEnabled: false }} />
         <Stack.Screen name="details" />
         <Stack.Screen name="authorities" options={{ presentation: 'modal' }} />
         <Stack.Screen name="success" options={{ gestureEnabled: false, animation: 'fade' }} />

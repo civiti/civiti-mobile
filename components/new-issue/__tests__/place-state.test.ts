@@ -45,7 +45,7 @@ const onBorder = { ...answer, nearDistrictBorder: true, nearbyDistricts: ['Secto
 const start = (options: Partial<Parameters<typeof getStartState>[0]> = {}) =>
   getStartState({ initialPlace: null, startPosition: { ...HOME, isPrecise: true }, ...options });
 const run = (state: PlaceState, ...actions: PlaceAction[]) => actions.reduce(placeReducer, state);
-const moveTo = (to: typeof HOME, addressBefore: string | null = null): PlaceAction => ({
+const moveTo = (to: typeof HOME, addressBefore?: string | null): PlaceAction => ({
   type: 'moved',
   to,
   addressBefore,
@@ -127,7 +127,7 @@ describe('moving the map', () => {
 
 describe('the sector', () => {
   it('stays as chosen at a border until the pin moves', () => {
-    const chosen = run(start(), { type: 'districtChosen', district: 'Sector 2' });
+    const chosen = run(start(), { type: 'districtChosen', district: 'Sector 2', isGuess: false });
     expect(describePlace(chosen, onBorder)).toMatchObject({
       district: 'Sector 2',
       districtOptions: ['Sector 1', 'Sector 2'],
@@ -143,6 +143,41 @@ describe('the sector', () => {
     expect(describePlace(state, answer).district).toBe('Sector 1');
   });
 
+  describe('without an answer of the server', () => {
+    const typed: PlaceAction = { type: 'typed', address: 'Aleea Nouă 3' };
+    const guess: PlaceAction = { type: 'districtChosen', district: 'Sector 5', isGuess: true };
+    const describeFailed = (state: PlaceState) => describePlace(state, undefined, true);
+
+    it('can be any of the six, and completes a typed address', () => {
+      expect(describeFailed(start())).toMatchObject({ isUnverified: true, place: null });
+      expect(describeFailed(start()).districtOptions).toHaveLength(6);
+      // The sector alone is not a place.
+      expect(describeFailed(run(start(), guess)).place).toBeNull();
+      expect(describeFailed(run(start(), typed)).place).toBeNull();
+
+      const complete = describeFailed(run(start(), typed, guess));
+      expect(complete.place).toEqual({ ...HOME, address: 'Aleea Nouă 3', district: 'Sector 5' });
+      // The user may have tapped the wrong one.
+      expect(complete.districtOptions).toHaveLength(6);
+    });
+
+    it('goes when the pin moves', () => {
+      const moved = describeFailed(run(start(), typed, guess, moveTo(FAR)));
+      expect(moved).toMatchObject({ place: null, district: null, isUnverified: true });
+    });
+
+    it('goes when the answer comes, also one that would allow it at a border', () => {
+      const near = { ...onBorder, nearbyDistricts: ['Sector 5'] };
+      expect(describePlace(run(start(), typed, guess), near).district).toBe('Sector 1');
+    });
+
+    it('is not asked for when the place is complete, nor while the map slides', () => {
+      const none = { isUnverified: false, districtOptions: [] };
+      expect(describeFailed(start({ initialPlace: saved }))).toMatchObject(none);
+      expect(describeFailed(run(start(), { type: 'left' }))).toMatchObject(none);
+    });
+  });
+
   it('is missing outside the city, whatever the address', () => {
     const outside = { ...answer, inServiceArea: false, district: null, address: null };
     const state = run(start({ initialPlace: saved }), moveTo(FAR));
@@ -156,6 +191,19 @@ describe('a saved address', () => {
     expect(describePlace(state, answer).address).toBe(answer.address);
   });
 
+  it('follows the pin when it is not known yet whether it came from there', () => {
+    const state = run(start({ initialPlace: saved }), moveTo(FAR));
+    expect(describePlace(state, answer)).toMatchObject({
+      address: answer.address,
+      addressAtPin: null,
+    });
+  });
+
+  it('stays when the server knows no address there, or could not say', () => {
+    const state = run(start({ initialPlace: saved }), moveTo(FAR, null));
+    expect(describePlace(state, answer).address).toBe(saved.address);
+  });
+
   it('stays when it was written by hand', () => {
     const state = run(start({ initialPlace: saved }), moveTo(FAR, 'Strada Nouă 2, București'));
     expect(describePlace(state, answer)).toMatchObject({
@@ -163,6 +211,12 @@ describe('a saved address', () => {
       addressAtPin: answer.address,
     });
   });
+});
+
+it('never drops an address typed after the picker opened, however late the server answers', () => {
+  const typed: PlaceAction = { type: 'typed', address: 'Aleea Nouă 3' };
+  const state = run(start({ initialPlace: saved }), typed, moveTo(FAR));
+  expect(describePlace(state, answer).address).toBe('Aleea Nouă 3');
 });
 
 it('keeps a typed address with the sector of the pin, and offers another one only after a move', () => {
