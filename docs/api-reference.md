@@ -14,7 +14,7 @@
 Query: `page`, `pageSize`, `type` (ActivityType), `since` (datetime)
 
 ### Admin (web-only, excluded from mobile)
-`GET /api/admin/actions` · `POST /api/admin/bulk-approve` · `GET /api/admin/issues/{id}` · `PUT .../approve` · `PUT .../reject` · `PUT .../request-changes` · `GET /api/admin/moderation-stats` · `GET /api/admin/pending-issues` · `GET /api/admin/statistics`
+`GET /api/admin/actions` · `POST /api/admin/bulk-approve` · `GET /api/admin/issues/{id}` · `PUT .../approve` · `PUT .../reject` · `PUT .../request-changes` · `GET /api/admin/moderation-stats` · `GET /api/admin/pending-issues` · `GET /api/admin/statistics` · `GET`/`PUT /api/admin/users/{supabaseUserId}/mcp-admin-access`
 
 ### Authentication
 | GET | `/api/auth/status` | `GetAuthStatus` | Yes |
@@ -38,6 +38,13 @@ Query (list): `city`, `district`, `search`
 
 Query (list): `page`, `pageSize`, `sortBy`, `sortDescending`
 
+Send the token when there is one: the list then leaves out users the caller blocked.
+
+### Blocked users
+| GET | `/api/user/blocked` | `GetBlockedUsers` | Yes |
+| POST | `/api/user/blocked/{userId}` | `BlockUser` | Yes |
+| DELETE | `/api/user/blocked/{userId}` | `UnblockUser` | Yes |
+
 ### Gamification
 | GET | `/api/gamification/achievements` | `GetAllAchievements` | No |
 | GET | `/api/gamification/achievements/user` | `GetUserAchievements` | Yes |
@@ -60,6 +67,7 @@ Query (leaderboard): `period`, `category`, `limit`
 | GET | `/api/issues/{id}/poster` | `GenerateIssuePoster` | No |
 | POST | `/api/issues/{id}/vote` | `VoteForIssue` | Yes (rate: 10/hr) |
 | DELETE | `/api/issues/{id}/vote` | `RemoveVoteFromIssue` | Yes |
+| POST | `/api/issues/{id}/petition-body` | `GeneratePetitionBody` | Yes (rate: 10/hr) |
 | POST | `/api/issues/enhance-text` | `EnhanceText` | Yes (rate: 10/hr) |
 
 Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `address`, `sortBy`, `sortDescending`
@@ -67,10 +75,19 @@ Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `
 ### JWKS (internal, not used by mobile)
 `POST .../cache/clear` · `POST .../cache/refresh` · `GET .../health` · `GET .../stats`
 
+### Push notifications
+| POST | `/api/user/push-token` | `RegisterPushToken` | Yes |
+| POST | `/api/user/push-token/deregister` | `DeregisterPushToken` | Yes |
+
+### Reports
+| POST | `/api/issues/{id}/report` | `ReportIssue` | Yes |
+| POST | `/api/comments/{id}/report` | `ReportComment` | Yes |
+
 ### User
 | Method | Path | operationId | Auth |
 |---|---|---|---|
-| DELETE | `/api/user/account` | `DeleteUserAccount` | Yes |
+| POST | `/api/user/account/delete` | `DeleteUserAccount` | Yes, body `{ "confirmation": "DELETE" }` |
+| DELETE | `/api/user/account` | `DeleteUserAccountLegacy` | Only for app version 1.0.1 |
 | GET | `/api/user/gamification` | `GetUserGamification` | Yes |
 | GET | `/api/user/issues` | `GetUserIssues` | Yes |
 | PUT | `/api/user/issues/{id}` | `UpdateUserIssue` | Yes |
@@ -83,9 +100,11 @@ Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `
 Query (issues): `page`, `pageSize`, `status`, `sortBy`, `sortDescending`
 Query (leaderboard): `page`, `pageSize`, `period`
 
+`UpdateUserIssue` replaces the whole issue. Send every field, `resubmit: true` and `expectedUpdatedAt`, the exact `updatedAt` that was read. See `utils/build-update-request.ts`.
+
 ### Utility
 | GET | `/api/categories` | `GetCategories` | No |
 
 ---
 
-**Total**: 49 endpoints · 11 tags · Spec version: v1
+**Total**: 60 endpoints · 14 tags · Spec version: v1
