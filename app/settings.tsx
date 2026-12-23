@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,15 +43,15 @@ export default function SettingsScreen() {
   const [monthlyDigest, setMonthlyDigest] = useState(true);
   const [achievements, setAchievements] = useState(true);
 
-  // Initialize from profile data
-  useEffect(() => {
-    if (data) {
-      setIssueUpdates(data.issueUpdatesEnabled ?? true);
-      setCommunityNews(data.communityNewsEnabled ?? true);
-      setMonthlyDigest(data.monthlyDigestEnabled ?? true);
-      setAchievements(data.achievementsEnabled ?? true);
-    }
-  }, [data]);
+  // Set the toggles whenever a new version of the profile arrives
+  const [toggleSource, setToggleSource] = useState<typeof data>();
+  if (data && data !== toggleSource) {
+    setToggleSource(data);
+    setIssueUpdates(data.issueUpdatesEnabled ?? true);
+    setCommunityNews(data.communityNewsEnabled ?? true);
+    setMonthlyDigest(data.monthlyDigestEnabled ?? true);
+    setAchievements(data.achievementsEnabled ?? true);
+  }
 
   const { mutate: saveToggle } = useMutation({
     mutationFn: updateUserProfile,

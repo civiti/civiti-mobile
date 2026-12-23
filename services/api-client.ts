@@ -17,7 +17,10 @@ export function setTokenGetter(getter: TokenGetter | null): void {
 
 type QueryParams = Record<string, string | number | boolean | undefined | null>;
 
-interface ApiClientOptions extends Omit<RequestInit, 'body'> {
+/** Longer than the server's own 30-second limit on AI requests. */
+const REQUEST_TIMEOUT_MS = 45_000;
+
+interface ApiClientOptions extends Omit<RequestInit, 'body' | 'signal'> {
   /** When true (default), throws AuthError if no token. When false, skips auth entirely. */
   authenticated?: boolean;
   /** When true, attaches token if available but doesn't throw if missing. */
@@ -85,22 +88,27 @@ export async function apiClient<T>(
 
   if (__DEV__) console.log(`[api-client] ${fetchOptions.method ?? 'GET'} ${url}`);
 
+  // The timer covers the body too, because reading it can also stall.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
+  let text: string;
   try {
     response = await fetch(url, {
       ...fetchOptions,
       headers: requestHeaders,
       body: body != null ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
+    text = await response.text();
   } catch (error) {
-    if (error instanceof TypeError) {
-      throw new NetworkError();
-    }
-    throw error;
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
+    // No connection, a dropped one or the timeout. The error type depends on
+    // which fetch is installed, so it cannot be used to tell them apart.
+    if (__DEV__) console.warn('[api-client] Request failed:', url, error);
+    throw new NetworkError();
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!response.ok) {
@@ -108,7 +116,7 @@ export async function apiClient<T>(
     let requestId: string | undefined;
 
     try {
-      const errorBody: ApiErrorResponse = await response.json();
+      const errorBody: ApiErrorResponse = JSON.parse(text);
       message = errorBody.error || message;
       requestId = errorBody.requestId;
     } catch {
@@ -118,5 +126,5 @@ export async function apiClient<T>(
     throw new ApiError(response.status, message, requestId);
   }
 
-  return response.json() as Promise<T>;
+  return (text ? JSON.parse(text) : undefined) as T;
 }

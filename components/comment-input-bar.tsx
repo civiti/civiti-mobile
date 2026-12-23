@@ -29,6 +29,7 @@ export function CommentInputBar({ issueId, replyingTo, onClearReply, onReplySucc
   const { requireAuth } = useAuth();
   const { mutate: createCommentFn, isPending } = useCreateComment(issueId);
 
+  const parentCommentId = replyingTo?.id ?? null;
   const canSend = text.trim().length > 0 && !isPending;
 
   const handleSend = useCallback(() => {
@@ -38,18 +39,18 @@ export function CommentInputBar({ issueId, replyingTo, onClearReply, onReplySucc
       createCommentFn(
         {
           content,
-          parentCommentId: replyingTo?.id ?? null,
+          parentCommentId,
         },
         {
           onSuccess: () => {
             setText('');
-            if (replyingTo?.id) onReplySuccess?.(replyingTo.id);
+            if (parentCommentId) onReplySuccess?.(parentCommentId);
             onClearReply();
           },
         },
       );
     });
-  }, [text, isPending, requireAuth, createCommentFn, replyingTo?.id, onClearReply, onReplySuccess]);
+  }, [text, isPending, requireAuth, createCommentFn, parentCommentId, onClearReply, onReplySuccess]);
 
   return (
     <View style={styles.container}>

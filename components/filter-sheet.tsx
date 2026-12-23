@@ -1,5 +1,5 @@
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedBottomSheet, type BottomSheetMethods } from '@/components/ui/bottom-sheet';
@@ -83,9 +83,11 @@ export function FilterSheet({ sheetRef, appliedFilters, onApply }: FilterSheetPr
   const { data: categories, isLoading: categoriesLoading, isError: categoriesError } = useCategories();
 
   // Re-sync draft when applied filters change externally
-  useEffect(() => {
+  const [draftSource, setDraftSource] = useState(appliedFilters);
+  if (appliedFilters !== draftSource) {
+    setDraftSource(appliedFilters);
     setDraft(filtersToDraft(appliedFilters));
-  }, [appliedFilters]);
+  }
 
   const categoryOptions = useMemo(
     () =>

@@ -1,13 +1,12 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import ClusteredMapView from 'react-native-map-clustering';
-import { Marker, type MapPressEvent, PROVIDER_DEFAULT } from 'react-native-maps';
+import MapView, { Marker, type MapPressEvent, PROVIDER_DEFAULT } from 'react-native-maps';
 
 import { IssueMiniCard } from '@/components/issue-mini-card';
 import { ThemedText } from '@/components/themed-text';
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
-import { BrandColors, CategoryColors } from '@/constants/theme';
+import { CategoryColors } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import type { IssueListResponse } from '@/types/issues';
 
@@ -56,13 +55,6 @@ export function IssueMapView({ issues, onIssuePress }: IssueMapViewProps) {
     }
   }, []);
 
-  const handleClusterPress = useCallback(
-    (_cluster: unknown, _markers?: unknown[]) => {
-      setSelectedIssue(null);
-    },
-    [],
-  );
-
   const handleMiniCardPress = useCallback(() => {
     if (selectedIssue) onIssuePress(selectedIssue.id);
   }, [selectedIssue, onIssuePress]);
@@ -73,17 +65,11 @@ export function IssueMapView({ issues, onIssuePress }: IssueMapViewProps) {
 
   return (
     <View style={styles.container}>
-      <ClusteredMapView
+      <MapView
         style={styles.map}
         provider={PROVIDER_DEFAULT}
         initialRegion={INITIAL_REGION}
         onPress={handleMapPress}
-        onClusterPress={handleClusterPress}
-        clusterColor={BrandColors.orangeWeb}
-        clusterTextColor={BrandColors.oxfordBlue}
-        minPoints={2}
-        radius={100}
-        animationEnabled
       >
         {mappableIssues.map((issue) => (
           <IssueMarker
@@ -92,7 +78,7 @@ export function IssueMapView({ issues, onIssuePress }: IssueMapViewProps) {
             onPress={handleMarkerPress}
           />
         ))}
-      </ClusteredMapView>
+      </MapView>
 
       {/* Empty state overlay */}
       {mappableIssues.length === 0 && (
@@ -146,7 +132,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   emptyOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.xl,

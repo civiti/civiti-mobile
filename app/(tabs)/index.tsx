@@ -223,7 +223,7 @@ export default function IssuesScreen() {
             maxToRenderPerBatch={10}
             windowSize={5}
             refreshControl={
-              <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={accent} />
+              <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={accent} />
             }
             contentContainerStyle={styles.listContent}
           />

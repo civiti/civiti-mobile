@@ -213,6 +213,7 @@ export const Localization = {
     sentSuccess: 'Email confirmat! +10 puncte',
     openFailed: 'Nu s-a putut deschide aplicația de email',
     chooseApp: 'Alege aplicația de email',
+    defaultApp: 'Aplicația de email implicită',
     instructionsTitle: 'Instrucțiuni importante',
     instructionsBody:
       'Emailul conține câmpuri marcate cu [ ] pe care trebuie să le completezi cu datele tale personale înainte de trimitere.',

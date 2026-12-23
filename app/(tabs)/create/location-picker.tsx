@@ -20,7 +20,8 @@ import { BorderRadius, Shadows, Spacing } from '@/constants/spacing';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useWizard } from '@/store/wizard-context';
-import { reverseGeocode } from '@/utils/reverse-geocode';
+import { GEOCODE_TIMEOUT_MS, reverseGeocode } from '@/utils/reverse-geocode';
+import { withTimeout } from '@/utils/with-timeout';
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -33,7 +34,7 @@ export default function LocationPickerScreen() {
   const [selectedLng, setSelectedLng] = useState<number | null>(wizard.longitude);
   const [resolvedAddress, setResolvedAddress] = useState(wizard.address);
   const [resolvedDistrict, setResolvedDistrict] = useState(wizard.district);
-  const [isGeocoding, setIsGeocoding] = useState(false);
+  const [geocodedKey, setGeocodedKey] = useState<string | null>(null);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -41,6 +42,10 @@ export default function LocationPickerScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchSeqRef = useRef(0);
+
+  const selectedKey =
+    selectedLat != null && selectedLng != null ? `${selectedLat},${selectedLng}` : null;
+  const isGeocoding = selectedKey !== geocodedKey;
 
   const handleLocationSelect = useCallback((lat: number, lng: number) => {
     setSelectedLat(lat);
@@ -53,7 +58,6 @@ export default function LocationPickerScreen() {
     if (selectedLat == null || selectedLng == null) return;
 
     let cancelled = false;
-    setIsGeocoding(true);
 
     reverseGeocode(selectedLat, selectedLng)
       .then((result) => {
@@ -68,7 +72,7 @@ export default function LocationPickerScreen() {
         setResolvedDistrict(null);
       })
       .finally(() => {
-        if (!cancelled) setIsGeocoding(false);
+        if (!cancelled) setGeocodedKey(`${selectedLat},${selectedLng}`);
       });
 
     return () => {
@@ -93,7 +97,7 @@ export default function LocationPickerScreen() {
     searchTimer.current = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const results = await Location.geocodeAsync(text.trim());
+        const results = await withTimeout(Location.geocodeAsync(text.trim()), GEOCODE_TIMEOUT_MS);
         if (seq !== searchSeqRef.current) return; // stale — discard
         if (results.length > 0) {
           const { latitude: lat, longitude: lng } = results[0];

@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Alert, InteractionManager, Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import { Localization } from '@/constants/localization';
 import { PUSH_PERMISSION_ASKED_KEY } from '@/constants/storage-keys';
@@ -177,9 +177,9 @@ export function useNotifications(): NotificationBadgeValue {
       promptingRef.current = true;
 
       // Wait for auth modal dismissal animation to settle
-      await new Promise<void>((resolve) =>
-        InteractionManager.runAfterInteractions(() => resolve()),
-      );
+      await new Promise<void>((resolve) => {
+        requestIdleCallback(() => resolve(), { timeout: 1000 });
+      });
       if (cancelled) {
         promptingRef.current = false;
         return;

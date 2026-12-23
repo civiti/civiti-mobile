@@ -6,7 +6,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import ImageViewing from 'react-native-image-viewing';
 
@@ -65,7 +65,7 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
   const validPhotos = photos.filter(isValidPhoto);
 
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken<ValidPhoto>[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (viewableItems.length > 0 && viewableItems[0].index != null) {
         setActiveIndex(viewableItems[0].index);
       }

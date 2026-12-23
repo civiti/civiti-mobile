@@ -183,9 +183,9 @@ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJ...
 
 ```
 @supabase/supabase-js    @tanstack/react-query    expo-secure-store
-react-native-url-polyfill react-native-maps        expo-image-picker
-expo-image-manipulator    expo-notifications       @gorhom/bottom-sheet
-expo-font                expo-image
+expo-image-picker        expo-image-manipulator    expo-camera
+expo-notifications       expo-updates              expo-image
+react-native-maps        @gorhom/bottom-sheet      expo-font
 ```
 
 ## Screen → Endpoint Map

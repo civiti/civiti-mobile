@@ -2,6 +2,7 @@ import { forwardRef, useState } from 'react';
 import {
   StyleSheet,
   TextInput as RNTextInput,
+  type TextInputInstance,
   type TextInputProps as RNTextInputProps,
   View,
 } from 'react-native';
@@ -16,7 +17,7 @@ type TextInputProps = RNTextInputProps & {
   error?: string;
 };
 
-export const TextInput = forwardRef<RNTextInput, TextInputProps>(
+export const TextInput = forwardRef<TextInputInstance, TextInputProps>(
   function TextInput({ label, error, style, onFocus, onBlur, ...rest }, ref) {
   const [isFocused, setIsFocused] = useState(false);
 
