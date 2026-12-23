@@ -110,12 +110,8 @@ export const Localization = {
 
   // CTAs
   actions: {
-    sendEmail: 'Trimite Email',
-    submitIssue: 'Trimite problema',
-    saveDraft: 'Salvează ca ciornă',
     retry: 'Reîncearcă',
     cancel: 'Anulează',
-    save: 'Salvează',
     close: 'Închide',
     delete: 'Șterge',
     edit: 'Editează',
@@ -125,16 +121,8 @@ export const Localization = {
   // State messages
   states: {
     loading: 'Se încarcă...',
-    empty: 'Nu sunt rezultate',
     emptyIssues: 'Nu există probleme încă',
     emptyComments: 'Fii primul care comentează',
-  },
-
-  // Screen titles
-  screens: {
-    login: 'Autentificare',
-    register: 'Înregistrare',
-    forgotPassword: 'Resetare parolă',
   },
 
   // Filter sheet
@@ -183,7 +171,6 @@ export const Localization = {
     share: 'Distribuie',
     openInMaps: 'Deschide în hărți',
     sendEmail: 'Trimite Email',
-    scrollToAuthorities: 'Vezi autoritățile',
     photoAlt: 'Fotografia problemei',
     vote: 'Votează',
     voteRemove: 'Retrage votul',
@@ -195,8 +182,6 @@ export const Localization = {
     title: 'Comentarii',
     deleted: '[Comentariu șters]',
     hidden: '[Comentariu ascuns]',
-    reply: 'răspuns',
-    replies: 'răspunsuri',
     showReplies: (count: number) => {
       const noun =
         count === 1
@@ -319,14 +304,12 @@ export const Localization = {
     forgotPasswordSubmit: 'Trimite linkul',
     forgotPasswordSuccess:
       'Verifică-ți emailul! Am trimis un link de resetare a parolei.',
-    registerPlaceholder: 'Înregistrarea va fi disponibilă în curând.',
   },
 
   // Registration flow
   register: {
     header: 'Creează un cont',
     displayNameLabel: 'Nume afișat',
-    termsLabel: 'Accept termenii și condițiile',
     termsCheckboxLabel: 'Acceptă termenii',
     termsAcceptPrefix: 'Accept',
     termsLinkText: 'termenii și condițiile',
@@ -429,6 +412,7 @@ export const Localization = {
     findingAddress: 'Se caută adresa...',
     useMyLocation: 'Folosește locația mea',
     locationDenied: 'Civiti nu are acces la locație. Caută adresa sau permite accesul din Setări.',
+    locationOff: 'Locația telefonului este oprită. Pornește-o sau caută adresa.',
     locationFailed: 'Nu am putut afla unde ești. Caută adresa sau mută harta.',
     outsideArea:
       'Civiti funcționează deocamdată doar în București. Mută harta sau caută o adresă din oraș.',
@@ -456,6 +440,8 @@ export const Localization = {
     facesVisible:
       'În fotografii par să fie persoane care pot fi recunoscute. Fotografiile vor fi publice.',
     platesVisible: 'În fotografii se vede un număr de înmatriculare. Fotografiile vor fi publice.',
+    facesAndPlatesVisible:
+      'În fotografii par să fie persoane și numere de înmatriculare care pot fi recunoscute. Fotografiile vor fi publice.',
     photosLabel: 'Fotografii',
     changePhotos: 'Modifică fotografiile',
     categoryLabel: 'Categorie',
@@ -489,14 +475,16 @@ export const Localization = {
     add: 'Adaugă',
     authorityNameRequired: 'Scrie numele autorității.',
     authorityEmailInvalid: 'Adresa de email nu este validă.',
+    authorityAlreadyChosen: 'O autoritate cu această adresă de email este deja aleasă.',
     duplicateAuthorities: 'Două autorități au aceeași adresă de email. Șterge una dintre ele.',
     maxAuthorities: (max: number) => `Poți alege cel mult ${max} autorități.`,
 
     // Sending
     send: 'Trimite',
     uploadingPhotos: 'Se încarcă fotografiile...',
+    sendAfterUpload: 'Sesizarea pleacă singură după ce se încarcă fotografiile.',
     uploadFailed: 'Unele fotografii nu s-au încărcat.',
-    retryUpload: 'Reîncearcă',
+    retryPhoto: (n: number) => `Încarcă din nou fotografia ${n}`,
     missingPhoto: 'Adaugă cel puțin o fotografie.',
     missingPlace: 'Alege locul problemei.',
     missingCategory: 'Alege categoria.',
@@ -533,26 +521,14 @@ export const Localization = {
     conflictMessage:
       'Problema s-a schimbat de când ai deschis-o. Reîncarcă pentru a vedea versiunea de acum. Ce ai scris aici și nu a fost salvat se pierde.',
     reload: 'Reîncarcă',
-    adminFeedback: 'Feedback admin',
     saving: 'Se salvează...',
     saveSuccess: 'Modificările au fost salvate',
     saveError: 'Eroare la salvare',
-    titleRequired: 'Titlul este obligatoriu',
-    descriptionTooShort: (min: number) => `Descrierea trebuie să aibă cel puțin ${min} caractere`,
-    titleLabel: 'Titlu',
-    titlePlaceholder: 'Un titlu scurt și descriptiv',
-    descriptionLabel: 'Descriere',
-    descriptionPlaceholder: 'Descrie problema în detaliu',
-    photosLabel: 'Fotografii',
     addPhotos: 'Adaugă fotografii',
     camera: 'Cameră',
-    gallery: 'Galerie',
-    photoCount: (count: number, max: number) => `${count} din ${max} fotografii`,
     permissionDenied: 'Accesul a fost refuzat. Verifică setările aplicației.',
     uploading: 'Se încarcă...',
     uploadFailed: 'Încărcarea a eșuat. Încearcă din nou.',
-    deletePhoto: 'Șterge fotografia',
-    maxPhotos: 'Ai atins limita de fotografii',
   },
 
   // Profile
@@ -678,15 +654,6 @@ export const Localization = {
     registrationFailed: 'Înregistrarea pentru notificări a eșuat.',
   },
 
-  // Placeholder captions (dev-only, describes which story builds the real screen)
-  placeholderCaptions: {
-    issues: 'Placeholder — S06 will build the full issues list.',
-    create: 'Placeholder — S13 will build the create wizard.',
-    myIssues: 'Placeholder — S16 will build the real screen.',
-    profile: 'Placeholder — S17 will build the real screen.',
-    login: 'Placeholder — S11 will build the login UI.',
-  },
-
   // Report
   report: {
     title: 'Raportează',
@@ -756,7 +723,6 @@ export const Localization = {
 
   // Placeholders
   placeholders: {
-    search: 'Caută...',
     email: 'Email',
     password: 'Parolă',
     name: 'Nume',

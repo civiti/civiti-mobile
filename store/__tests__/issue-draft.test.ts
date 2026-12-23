@@ -1,8 +1,10 @@
+import type { IssueCategory } from '@/constants/enums';
 import type { AutofillResponse } from '@/types/autofill';
 
 import {
   draftReducer,
   EMPTY_DRAFT,
+  getProblemType,
   getStartPosition,
   parseDraft,
   serializeDraft,
@@ -92,7 +94,32 @@ describe('autofill', () => {
     ]);
 
     expect(fields).toEqual({ ...EMPTY_DRAFT.fields, description: 'Text scris de mine' });
-    expect(autofill).toMatchObject({ hasFailed: true, warning: 'Scrie tu.', problemType: null });
+    expect(autofill).toMatchObject({ status: 'failed', warning: 'Scrie tu.', problemType: null });
+  });
+
+  it('still knows what it saw when a later run does not end', () => {
+    const { fields, autofill } = run([autofilled, { type: 'autofillStopped', photoIds: ['a', 'b'] }]);
+
+    expect(fields.title).toBe('Mașini parcate pe trotuar');
+    expect(autofill).toMatchObject({
+      status: 'stopped',
+      photoIds: ['a', 'b'],
+      licensePlatesVisible: true,
+      problemType: 'illegalParking',
+    });
+  });
+
+  it('tells the kind of problem only for the category it belongs to', () => {
+    const choose = (category: IssueCategory): DraftAction => ({
+      type: 'fieldEdited',
+      change: { category },
+    });
+    expect(getProblemType(EMPTY_DRAFT)).toBeNull();
+    expect(getProblemType(run([autofilled]))).toBe('illegalParking');
+    expect(getProblemType(run([autofilled, choose('Safety')]))).toBeNull();
+    expect(getProblemType(run([autofilled, choose('Safety'), choose('Transportation')]))).toBe(
+      'illegalParking',
+    );
   });
 
   it('stops asking to check a field once the user changed it', () => {
@@ -101,6 +128,13 @@ describe('autofill', () => {
       { type: 'fieldEdited', change: { description: 'Corectat' } },
     ]);
     expect(autofill?.unsureFields).toEqual(['urgency']);
+    // Nor when the AI is unsure about it again, with other photos.
+    const again = run([
+      autofilled,
+      { type: 'fieldEdited', change: { description: 'Am scris eu.' } },
+      { ...autofilled, photoIds: ['a', 'b'] },
+    ]);
+    expect(again.autofill?.unsureFields).toEqual(['urgency']);
   });
 });
 
@@ -139,6 +173,29 @@ describe('authorities', () => {
     const moved = run([{ type: 'placeSet', place: { ...place, district: 'Sector 5' } }], chosen);
     expect(moved).toMatchObject({ authorities: [], hasEditedAuthorities: false });
   });
+
+  it('go with the place when the last photo does, but the text stays', () => {
+    const chosen = run([
+      { type: 'photoAdded', photo: photo('a') },
+      { type: 'photoAdded', photo: photo('b') },
+      { type: 'fieldEdited', change: { title: 'Titlul meu' } },
+      { type: 'placeSet', place },
+      { type: 'authoritiesEdited', authorities: [cityHall] },
+    ]);
+    const one = run([{ type: 'photoRemoved', id: 'a' }], chosen);
+    expect(one).toMatchObject({ place, authorities: [cityHall] });
+
+    const none = run([{ type: 'photoRemoved', id: 'b' }], one);
+    expect(none).toMatchObject({ place: null, authorities: [], hasEditedAuthorities: false });
+    expect(none.fields.title).toBe('Titlul meu');
+  });
+});
+
+it('takes a place that was confirmed again, on a map that only settled, as no change', () => {
+  const place = { latitude: 44.4, longitude: 26.1, address: 'Strada A 1', district: 'Sector 4' };
+  const draft = run([{ type: 'placeSet', place }]);
+  expect(run([{ type: 'placeSet', place: { ...place, latitude: 44.400001 } }], draft)).toBe(draft);
+  expect(run([{ type: 'placeSet', place: { ...place, address: 'Strada B 2' } }], draft)).not.toBe(draft);
 });
 
 describe('getStartPosition', () => {

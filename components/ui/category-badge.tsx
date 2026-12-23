@@ -14,7 +14,7 @@ type CategoryBadgeProps = {
 
 type IconSymbolName = Parameters<typeof IconSymbol>[0]['name'];
 
-const CATEGORY_ICONS: Record<IssueCategory, IconSymbolName> = {
+export const CATEGORY_ICONS: Record<IssueCategory, IconSymbolName> = {
   Infrastructure: 'wrench.fill',
   Environment: 'leaf.fill',
   Transportation: 'car.fill',

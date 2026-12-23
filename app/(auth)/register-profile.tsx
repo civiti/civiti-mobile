@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -35,7 +34,8 @@ const RESIDENCE_OPTIONS = [
 ];
 
 export default function RegisterProfileScreen() {
-  const { displayName } = useLocalSearchParams<{ displayName: string }>();
+  // `next` is set when signing up was only a stop on the way to reporting.
+  const { displayName, next } = useLocalSearchParams<{ displayName: string; next?: string }>();
   const insets = useSafeAreaInsets();
   const backgroundColor = useThemeColor({}, 'background');
   const errorColor = useThemeColor({}, 'error');
@@ -78,7 +78,7 @@ export default function RegisterProfileScreen() {
 
       try {
         await createUserProfile(payload);
-        router.replace('/');
+        router.replace(next === 'new-issue' ? '/new-issue' : '/');
       } catch (err) {
         console.warn('[register] Profile creation failed:', err);
         setError(getErrorMessage(err, Localization.register.errors.profileFailed));
@@ -88,6 +88,7 @@ export default function RegisterProfileScreen() {
     },
     [
       displayName,
+      next,
       district,
       residenceType,
       issueUpdates,
@@ -106,7 +107,7 @@ export default function RegisterProfileScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <ScrollView
         contentContainerStyle={[

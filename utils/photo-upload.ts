@@ -1,6 +1,6 @@
 import { supabase } from '@/services/auth';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { File as ExpoFile } from 'expo-file-system';
+import { File as ExpoFile, Paths } from 'expo-file-system';
 
 export const MAX_WIDTH = 1920;
 export const JPEG_QUALITY = 0.85;
@@ -44,6 +44,20 @@ export async function compressImage(
   });
 
   return result.uri;
+}
+
+/**
+ * Delete a photo from the cache folder: the camera, the gallery and the compression
+ * leave full-size copies there, with the place in their metadata. Other files stay.
+ */
+export function deleteTemporaryFile(uri: string): void {
+  try {
+    if (!uri.startsWith(Paths.cache.uri)) return;
+    const file = new ExpoFile(uri);
+    if (file.exists) file.delete();
+  } catch (err) {
+    console.warn('[photo-upload] Deleting a temporary file failed:', err);
+  }
 }
 
 /**

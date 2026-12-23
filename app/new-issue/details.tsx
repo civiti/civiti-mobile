@@ -1,3 +1,240 @@
-export default function Screen() {
-  return null;
+import { router, usePreventRemove } from 'expo-router';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
+
+import { DetailsAutofill } from '@/components/new-issue/details-autofill';
+import { DetailsPhotos } from '@/components/new-issue/details-photos';
+import { ReportForm, type ReportFormHandle } from '@/components/report-form';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
+import { Localization } from '@/constants/localization';
+import { Spacing } from '@/constants/spacing';
+import { useCreateIssue } from '@/hooks/use-create-issue';
+import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { ApiError, AuthError, NetworkError } from '@/services/errors';
+import type { DraftFields } from '@/store/issue-draft';
+import { useIssueDraft } from '@/store/issue-draft-context';
+import { buildCreateRequest, getDraftGaps } from '@/utils/build-create-request';
+import { getErrorMessage } from '@/utils/error-message';
+
+const text = Localization.newIssue;
+
+export default function DetailsScreen() {
+  const { draft, isLoading } = useIssueDraft();
+
+  // A link or a damaged draft can open this screen too early.
+  const missingScreen =
+    draft.photos.length === 0 ? '/new-issue' : !draft.place ? '/new-issue/place' : null;
+  useEffect(() => {
+    // Goes back when that screen is already open, so there is never a second one.
+    if (!isLoading && missingScreen) router.dismissTo(missingScreen);
+  }, [isLoading, missingScreen]);
+
+  if (isLoading || missingScreen) return <ThemedView style={styles.empty} />;
+  return <DetailsForm />;
 }
+
+function DetailsForm() {
+  const errorColor = useThemeColor({}, 'error');
+  const {
+    draft,
+    editFields,
+    suggestAuthorities,
+    isAutofilling,
+    stopAutofill,
+    startUploads,
+    getUploadState,
+    retryUpload,
+    markPhotosSent,
+    finish,
+  } = useIssueDraft();
+  const suggestions = useFollowSuggestions(draft, suggestAuthorities);
+
+  useEffect(() => startUploads(), [startUploads]);
+
+  const uploadStates = draft.photos.map(getUploadState);
+  const isUploading = uploadStates.some((state) => state === 'waiting' || state === 'uploading');
+  const hasFailedUpload = !isUploading && uploadStates.includes('failed');
+  const retryUploads = () =>
+    draft.photos.filter((photo) => getUploadState(photo) === 'failed').forEach(retryUpload);
+
+  const form = useRef<ReportFormHandle>(null);
+  const gaps = getDraftGaps(draft);
+  if (suggestions.isChoosing) delete gaps.authorities;
+  // Shown only after the first try. From then on they follow the text.
+  const [hasTriedToSend, setHasTriedToSend] = useState(false);
+
+  // ─── Sending ──────────────────────────────────────────────────
+
+  const { mutate: createIssue, isPending: isSending } = useCreateIssue();
+  const allowRemove = usePreventRemove(isSending);
+  // The user is done, so it goes out as soon as nothing is loading anymore.
+  const [isSendRequested, setIsSendRequested] = useState(false);
+  const isWaitingForPhotos = isSendRequested && isUploading;
+  const [failure, setFailure] = useState<{ message: string; isUnsure: boolean } | null>(null);
+  const request = suggestions.isChoosing ? null : buildCreateRequest(draft);
+  const canSend = request != null;
+
+  const isSent = useRef(false);
+
+  const submit = useEffectEvent(() => {
+    if (!request || isSending) return;
+    markPhotosSent();
+    createIssue(request, {
+      onSuccess: () => {
+        isSent.current = true;
+        allowRemove();
+        // First closes the screens below, so that nothing leads back to a sent report.
+        router.dismissTo('/new-issue');
+        router.replace('/new-issue/success');
+      },
+      onError: (error) => {
+        setIsSendRequested(false);
+        if (error instanceof AuthError || (error instanceof ApiError && error.status === 401)) {
+          allowRemove();
+          router.replace({ pathname: '/login', params: { next: 'new-issue' } });
+          return;
+        }
+        const isUnsure = error instanceof NetworkError;
+        setFailure({
+          message: isUnsure ? text.sendUnsure : getErrorMessage(error, text.sendFailed),
+          isUnsure,
+        });
+      },
+    });
+  });
+
+  useEffect(() => {
+    if (isSendRequested && canSend) submit();
+  }, [isSendRequested, canSend]);
+
+  // Navigation takes a moment, and an empty draft would show in the meantime.
+  useEffect(
+    () => () => {
+      if (isSent.current) finish();
+    },
+    [finish],
+  );
+
+  const send = () => {
+    setHasTriedToSend(true);
+    setFailure(null);
+    if (Object.keys(gaps).length > 0) {
+      form.current?.showFirstGap(gaps);
+      return;
+    }
+    Keyboard.dismiss();
+    stopAutofill();
+    retryUploads();
+    setIsSendRequested(true);
+  };
+
+  // Someone who still changes something is not done yet.
+  const change = (fields: Partial<DraftFields>) => {
+    setIsSendRequested(false);
+    editFields(fields);
+  };
+  const openAuthorities = () => {
+    setIsSendRequested(false);
+    router.push('/new-issue/authorities');
+  };
+  const retrySuggestions = () => {
+    setIsSendRequested(false);
+    void suggestions.retry();
+  };
+
+  return (
+    <ReportForm
+      ref={form}
+      title={text.detailsTitle}
+      onBack={() => router.back()}
+      draft={draft}
+      errors={hasTriedToSend ? gaps : {}}
+      suggestions={suggestions}
+      isAutofilling={isAutofilling}
+      isLocked={isSending}
+      onFieldsChange={change}
+      onChangePlace={() => router.dismissTo('/new-issue/place')}
+      onChangeAuthorities={openAuthorities}
+      onRetrySuggestions={retrySuggestions}
+      messages={
+        failure || hasFailedUpload || isWaitingForPhotos ? (
+          <>
+            {failure ? (
+              <ThemedText
+                type="caption"
+                style={{ color: errorColor }}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+              >
+                {failure.message}
+              </ThemedText>
+            ) : null}
+            {failure?.isUnsure ? (
+              <Button
+                variant="secondary"
+                title={text.viewMyIssues}
+                onPress={() => router.dismissTo('/my-issues')}
+              />
+            ) : null}
+            {hasFailedUpload ? (
+              <View style={styles.uploadFailed}>
+                <ThemedText
+                  type="caption"
+                  style={[styles.uploadFailedText, { color: errorColor }]}
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                >
+                  {text.uploadFailed}
+                </ThemedText>
+                <Button
+                  variant="secondary"
+                  size="small"
+                  title={Localization.actions.retry}
+                  hitSlop={Spacing.xs}
+                  onPress={retryUploads}
+                />
+              </View>
+            ) : null}
+            {isWaitingForPhotos ? (
+              <ThemedText type="caption" accessibilityLiveRegion="polite">
+                {text.sendAfterUpload}
+              </ThemedText>
+            ) : null}
+          </>
+        ) : null
+      }
+      button={
+        <Button
+          title={isUploading ? text.uploadingPhotos : text.send}
+          onPress={send}
+          disabled={isWaitingForPhotos}
+          isLoading={isSending || (isSendRequested && !isUploading && suggestions.isChoosing)}
+        />
+      }
+    >
+      <DetailsPhotos onChange={() => router.dismissTo('/new-issue')} />
+      <DetailsAutofill />
+    </ReportForm>
+  );
+}
+
+const styles = StyleSheet.create({
+  empty: {
+    flex: 1,
+  },
+  uploadFailed: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  // With less room than this, for example in large text, the button goes below.
+  uploadFailedText: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 140,
+  },
+});

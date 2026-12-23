@@ -38,9 +38,7 @@ export function AuthoritySelectCard({
       accessibilityLabel={name}
     >
       <View style={styles.content}>
-        <ThemedText type="bodyBold" numberOfLines={1}>
-          {name}
-        </ThemedText>
+        <ThemedText type="bodyBold">{name}</ThemedText>
         {email ? (
           <ThemedText
             type="caption"

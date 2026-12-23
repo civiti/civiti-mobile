@@ -7,21 +7,34 @@ import { withTimeout } from './with-timeout';
 /** Indoors a fix can take minutes. After this long, searching is faster. */
 const POSITION_TIMEOUT_MS = 10_000;
 
-export type DevicePosition = DraftPosition | 'denied' | 'unavailable';
+/** A walking person moves about this much in a second. */
+const WALKING_METERS_PER_SECOND = 1.5;
+
+/** 'off': location is turned off for the whole phone. */
+export type LocationProblem = 'denied' | 'off' | 'unavailable';
+
+export type DevicePosition = DraftPosition | LocationProblem;
 
 /** Where the phone is now. Asks for permission the first time. */
 export async function getDevicePosition(): Promise<DevicePosition> {
   try {
     const { granted } = await Location.requestForegroundPermissionsAsync();
     if (!granted) return 'denied';
-    const { coords } = await withTimeout(
+    const { coords, timestamp } = await withTimeout(
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
       POSITION_TIMEOUT_MS,
     );
-    return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    // iOS may answer with an earlier position, and the person has moved since.
+    const age = Math.max(0, Date.now() - timestamp) / 1000;
+    return {
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      accuracy: (coords.accuracy ?? 0) + age * WALKING_METERS_PER_SECOND,
+    };
   } catch (err) {
     console.warn('[device-position] No position:', err);
-    return 'unavailable';
+    const isOn = await Location.hasServicesEnabledAsync().catch(() => true);
+    return isOn ? 'unavailable' : 'off';
   }
 }
 

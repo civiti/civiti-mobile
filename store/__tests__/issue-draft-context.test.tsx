@@ -4,13 +4,14 @@ import { Alert, type AlertButton } from 'react-native';
 import type { PropsWithChildren } from 'react';
 
 import { Localization } from '@/constants/localization';
+import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import { ApiError, NetworkError } from '@/services/errors';
 import { autofillFromPhotos } from '@/services/autofill';
 import { setAiConsent } from '@/utils/ai-consent';
 import { deleteDraftPhoto, saveDraftPhoto } from '@/utils/draft-photos';
 import { deleteFromStorage, uploadToStorage } from '@/utils/photo-upload';
 
-import { EMPTY_DRAFT, serializeDraft } from '../issue-draft';
+import { EMPTY_DRAFT, serializeDraft, type DraftPhoto } from '../issue-draft';
 import { IssueDraftProvider, useIssueDraft } from '../issue-draft-context';
 
 jest.mock('@/services/autofill', () => ({ autofillFromPhotos: jest.fn() }));
@@ -43,14 +44,22 @@ const response = {
   warning: null,
 } as never;
 
+const SHOT = { uri: 'file://shot', width: 4032 };
+const HERE = { latitude: 44.43, longitude: 26.1, accuracy: 8 };
+const newPhoto = (id: string): DraftPhoto => ({
+  id,
+  fileName: `${id}.jpg`,
+  position: null,
+  uploadedUrl: null,
+});
+
 const wrapper = ({ children }: PropsWithChildren) => (
   <IssueDraftProvider userId="ana">{children}</IssueDraftProvider>
 );
 
 async function open(photoIds: string[] = []) {
   if (photoIds.length > 0) {
-    const photos = photoIds.map((id) => ({ id, fileName: `${id}.jpg`, position: null, uploadedUrl: null }));
-    await AsyncStorage.setItem(KEY, serializeDraft({ ...EMPTY_DRAFT, photos }));
+    await AsyncStorage.setItem(KEY, serializeDraft({ ...EMPTY_DRAFT, photos: photoIds.map(newPhoto) }));
   }
   const view = await renderHook(() => useIssueDraft(), { wrapper });
   await waitFor(() => expect(view.result.current.isLoading).toBe(false));
@@ -70,19 +79,47 @@ beforeEach(async () => {
   jest.mocked(autofillFromPhotos).mockResolvedValue(response);
   jest.mocked(uploadToStorage).mockImplementation(async (uri) => `https://storage/${uri}`);
   let count = 0;
-  jest.mocked(saveDraftPhoto).mockImplementation(async (_, position) => {
-    const id = `new-${++count}`;
-    return { id, fileName: `${id}.jpg`, position, uploadedUrl: null };
-  });
+  jest.mocked(saveDraftPhoto).mockImplementation(async () => newPhoto(`new-${++count}`));
 });
 
 it('keeps the draft when the flow is closed right after a photo', async () => {
   const { result, unmount } = await open();
-  await act(() => result.current.addPhoto({ uri: 'file://shot', width: 4032 }, null));
+  await act(async () => {
+    const added = await result.current.addPhoto(SHOT);
+    result.current.setPhotoPosition(added?.id ?? '', HERE);
+  });
   await unmount();
 
   const { result: reopened } = await open();
-  expect(reopened.current.draft.photos.map((p) => p.id)).toEqual(['new-1']);
+  expect(reopened.current.draft.photos).toEqual([{ ...newPhoto('new-1'), position: HERE }]);
+});
+
+it('never holds more photos than a report can have', async () => {
+  const { result } = await open();
+  await act(async () => {
+    await Promise.all(Array.from({ length: MAX_ISSUE_PHOTOS + 1 }, () => result.current.addPhoto(SHOT)));
+  });
+  expect(result.current.draft.photos).toHaveLength(MAX_ISSUE_PHOTOS);
+  expect(deleteDraftPhoto).toHaveBeenCalledTimes(1);
+});
+
+it('leaves no file behind when the flow is closed before a photo is saved', async () => {
+  let finish: (photo: DraftPhoto) => void = () => undefined;
+  jest.mocked(saveDraftPhoto).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const { result, unmount } = await open();
+  const adding = result.current.addPhoto(SHOT);
+  await unmount();
+  finish(newPhoto('late'));
+
+  expect(await adding).toBeNull();
+  expect(deleteDraftPhoto).toHaveBeenCalledWith(newPhoto('late'));
+});
+
+it('does not run the effects that use its actions after every change', async () => {
+  const { result } = await open(['a']);
+  const { editFields, suggestAuthorities, editAuthorities, setPlace } = result.current;
+  await act(async () => editFields({ title: 'Groapă' }));
+  expect(result.current).toMatchObject({ editFields, suggestAuthorities, editAuthorities, setPlace });
 });
 
 describe('autofill', () => {
@@ -117,23 +154,42 @@ describe('autofill', () => {
     await setAiConsent('ana', true);
     const { result } = await open(['a']);
     await act(() => result.current.autofill());
-    await act(() => result.current.addPhoto({ uri: 'file://shot', width: 100 }, null));
-    await act(() => result.current.autofill());
-    expect(autofillFromPhotos).toHaveBeenCalledTimes(2);
+    // In one go, as the camera does: nothing is rendered in between.
+    await act(async () => {
+      await result.current.addPhoto(SHOT);
+      await result.current.autofill();
+    });
+    expect(jest.mocked(autofillFromPhotos).mock.calls.map(([images]) => images)).toEqual([
+      ['base64-a'],
+      ['base64-a', 'base64-new-1'],
+    ]);
   });
 
-  it('ignores an answer that comes after the user chose to write', async () => {
+  it('lets the user go on while the photos are being read', async () => {
+    await setAiConsent('ana', true);
+    jest.mocked(autofillFromPhotos).mockReturnValue(new Promise(() => undefined));
+    const { result } = await open(['a']);
+    await act(() => result.current.autofill());
+    expect(result.current.isAutofilling).toBe(true);
+  });
+
+  it('leaves alone a user who chose to write, also after coming back', async () => {
     await setAiConsent('ana', true);
     let finish: (value: never) => void = () => undefined;
-    jest.mocked(autofillFromPhotos).mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    const { result } = await open(['a']);
-    await act(async () => void result.current.autofill());
-    await waitFor(() => expect(autofillFromPhotos).toHaveBeenCalled());
-
+    jest.mocked(autofillFromPhotos).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { result, unmount } = await open(['a']);
+    await act(() => result.current.autofill());
     await act(async () => result.current.stopAutofill());
     expect(result.current.isAutofilling).toBe(false);
     await act(async () => finish(response));
     expect(result.current.draft.fields.title).toBe('');
+    await unmount();
+
+    const { result: reopened } = await open();
+    await act(() => reopened.current.autofill());
+    expect(autofillFromPhotos).toHaveBeenCalledTimes(1);
+    await act(() => reopened.current.autofill({ isRequested: true }));
+    await waitFor(() => expect(reopened.current.draft.fields.title).toBe('Groapă în carosabil'));
   });
 
   it.each([
@@ -145,8 +201,8 @@ describe('autofill', () => {
     const { result } = await open(['a']);
     await act(() => result.current.autofill());
 
-    expect(result.current.draft.autofill).toMatchObject({ hasFailed: true, warning });
-    expect(result.current.isAutofilling).toBe(false);
+    await waitFor(() => expect(result.current.isAutofilling).toBe(false));
+    expect(result.current.draft.autofill).toMatchObject({ status: 'failed', warning });
   });
 });
 
@@ -191,6 +247,32 @@ describe('uploads', () => {
     await act(async () => finish('https://storage/a'));
     expect(deleteFromStorage).toHaveBeenCalledWith('https://storage/a');
   });
+
+  it('are deleted when they end after the flow was closed', async () => {
+    let finish: (url: string) => void = () => undefined;
+    jest.mocked(uploadToStorage).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { result, unmount } = await open(['a']);
+    await act(async () => result.current.startUploads());
+    await unmount();
+    finish('https://storage/a');
+    await waitFor(() => expect(deleteFromStorage).toHaveBeenCalledWith('https://storage/a'));
+  });
+
+  it('stay in storage once a report with them may have arrived', async () => {
+    const { result, unmount } = await open(['a', 'b']);
+    await act(async () => result.current.startUploads());
+    await waitFor(() =>
+      expect(result.current.draft.photos.every((p) => p.uploadedUrl != null)).toBe(true),
+    );
+    await act(async () => result.current.markPhotosSent());
+    await unmount();
+
+    const { result: reopened } = await open();
+    await act(async () => reopened.current.removePhoto(reopened.current.draft.photos[0]));
+    await act(async () => reopened.current.discard());
+    expect(deleteDraftPhoto).toHaveBeenCalledTimes(2);
+    expect(deleteFromStorage).not.toHaveBeenCalled();
+  });
 });
 
 it('deletes uploaded photos of a discarded draft, but not of a sent one', async () => {
@@ -203,7 +285,7 @@ it('deletes uploaded photos of a discarded draft, but not of a sent one', async 
   expect(deleteDraftPhoto).toHaveBeenCalledTimes(1);
   expect(result.current.draft).toEqual(EMPTY_DRAFT);
 
-  await act(() => result.current.addPhoto({ uri: 'file://shot', width: 100 }, null));
+  await act(() => result.current.addPhoto(SHOT));
   await act(async () => result.current.startUploads());
   await waitFor(() => expect(result.current.draft.photos[0].uploadedUrl).toBeTruthy());
   await act(async () => result.current.discard());

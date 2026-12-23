@@ -42,7 +42,7 @@ function PhotoGridItem({
         style={styles.deleteButton}
         hitSlop={HIT_SLOP}
         accessibilityRole="button"
-        accessibilityLabel={`${Localization.myIssues.deletePhoto} ${index + 1}`}
+        accessibilityLabel={Localization.newIssue.deletePhoto(index + 1)}
       >
         <IconSymbol
           name="xmark.circle.fill"

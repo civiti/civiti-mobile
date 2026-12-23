@@ -75,7 +75,7 @@ export function Button({
       ) : (
         <ThemedText
           type={size === 'small' ? 'label' : 'button'}
-          style={{ color: colors.text }}
+          style={[styles.title, { color: colors.text }]}
         >
           {title}
         </ThemedText>
@@ -93,12 +93,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: Spacing.lg,
   },
+  // Grows when large text needs a second line.
   default: {
-    height: 48,
+    minHeight: 48,
     minWidth: 48,
+    paddingVertical: Spacing.sm,
   },
   small: {
-    height: 36,
+    minHeight: 36,
     minWidth: 36,
+    paddingVertical: Spacing.xs,
+  },
+  title: {
+    textAlign: 'center',
   },
 });

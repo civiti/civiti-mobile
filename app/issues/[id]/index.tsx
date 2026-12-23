@@ -772,7 +772,7 @@ export default function IssueDetailScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior="padding"
     >
       <ScrollView
         ref={scrollViewRef}

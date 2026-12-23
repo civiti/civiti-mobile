@@ -11,11 +11,12 @@ app/
   (tabs)/
     _layout.tsx               # 4 tabs: Probleme, Creează, Ale mele, Profil
     index.tsx                 # Tab 1: Issues list (card + map toggle)
-    create/                   # Tab 2: 5-step wizard (index, photos, details, authorities, review)
+    create.tsx                # Tab 2: only the tab button. A tap opens new-issue/ over the tabs
     my-issues.tsx             # Tab 3: User's issues
     profile.tsx               # Tab 4: Profile + gamification
-  issues/[id].tsx             # Issue detail
-  issues/[id]/edit.tsx        # Edit issue
+  new-issue/                  # New report: index (camera), place, details, authorities, success
+  issues/[id]/index.tsx       # Issue detail
+  issues/[id]/edit/           # Edit issue: index (form), place, authorities
   onboarding.tsx              # First-launch slides
   badges.tsx | achievements.tsx | leaderboard.tsx | settings.tsx | edit-profile.tsx
 
@@ -28,6 +29,9 @@ components/
   stat-card.tsx | badge-card.tsx | achievement-card.tsx | leaderboard-entry.tsx
   empty-state.tsx | error-state.tsx | loading-skeleton.tsx
   email-prompt.tsx | filter-sheet.tsx
+  report-form.tsx | issue-fields.tsx | place-picker.tsx | authority-picker.tsx | authority-sheet.tsx
+                              # Shared by new-issue/ and issues/[id]/edit/
+  new-issue/                  # Used only by the new report: camera, photo strip, map, autofill notes
 
 constants/
   theme.ts                    # Colors (light/dark), Fonts
@@ -49,13 +53,16 @@ hooks/                        # One hook per data concern
   use-leaderboard.ts          # useQuery: leaderboard
   use-categories.ts           # useQuery: categories
   use-authorities.ts          # useQuery: filtered authorities
-  use-create-issue.ts         # Wizard state + submit mutation
-  use-enhance-text.ts         # useMutation: AI text enhancement
+  use-create-issue.ts         # useMutation: send a new report
+  use-update-issue.ts         # useMutation: save an edited one
+  use-suggested-authorities.ts # useQuery: authorities that fit the problem + keeps the draft in line
+  use-place-search.ts         # useQuery: address search and the address at a point
 
 services/
   api-client.ts               # Fetch wrapper (base URL, auth headers, error mapping)
   auth.ts                     # Supabase Auth (signIn, signUp, signOut, getSession, onAuthStateChange)
   issues.ts | comments.ts | user.ts | activity.ts | authorities.ts | categories.ts | gamification.ts
+  places.ts | autofill.ts     # Addresses in București | fields read from the photos by AI
   errors.ts                   # ApiError, AuthError, NetworkError
 
 types/
@@ -66,7 +73,9 @@ types/
 store/
   auth-context.tsx            # AuthProvider + useAuth
   query-client.tsx            # QueryClient config + provider
-  wizard-store.ts             # Issue creation wizard state (zustand or context)
+  issue-draft.ts              # The rules of a report being written: one pure reducer
+  issue-draft-context.tsx     # New report: draft, saving, uploads, autofill
+  issue-edit-context.tsx      # Edited issue: the same reducer, nothing saved on the phone
 ```
 
 ## Navigation
@@ -76,15 +85,17 @@ Root Stack
 ├── onboarding                      # First launch only (AsyncStorage flag)
 ├── (tabs)                          # Always accessible (progressive auth)
 │   ├── index (Probleme)            # Public
-│   ├── create/ Stack (Creează)     # Auth required
+│   ├── create (Creează)            # Opens new-issue, auth required
 │   ├── my-issues (Ale mele)        # Auth required
 │   └── profile (Profil)            # Auth required
-├── issues/[id] | issues/[id]/edit
+├── new-issue Stack (full screen)   # index (camera) → place → details → success, authorities (sheet)
+├── issues/[id]
+│   └── edit Stack                  # index (form), place, authorities (sheet)
 ├── leaderboard | badges | achievements | settings | edit-profile
 └── (auth) Modal Stack              # login, register, register-profile, forgot/reset-password
 ```
 
-**Progressive auth**: Browse without login. Protected actions → `(auth)/login` modal → dismiss on success → resume action.
+**Progressive auth**: Browse without login. Protected actions → `(auth)/login` modal → dismiss on success → resume action. A new report passes `next=new-issue` through login and sign-up, so both end at the camera.
 
 ## State Management
 
@@ -92,12 +103,23 @@ Root Stack
 |---|---|
 | Auth session | React Context (`AuthProvider`) |
 | Server data | TanStack Query (`staleTime: 30s`, `gcTime: 5min`, `retry: 2`) |
-| Wizard state | Zustand or Context + AsyncStorage draft persistence |
+| New report | Reducer + Context (`IssueDraftProvider`), saved in AsyncStorage per account |
+| Edited issue | The same reducer + Context (`IssueEditProvider`), not saved |
 | Form state | Local `useState` |
 | Theme | `useColorScheme` hook |
 | Onboarding flag | AsyncStorage boolean |
 
 **Provider stack** (root layout): `QueryClientProvider → AuthProvider → ThemeProvider → Stack`
+
+## New Report
+
+Three screens for someone standing in the street: **camera → place → details**. A returning user with 3 photos needs 7 taps and no typing: the tab, 3 photos, "Gata", "Confirmă locul", "Trimite". `__tests__/new-issue-flow.test.tsx` counts them.
+
+- **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, and that suggested authorities follow the sector and the category until the user chooses.
+- **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of an abandoned report stay on the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends.
+- **Consent.** Photos go to the AI only after `ensureAiConsent()`. Without it, everything works by hand.
+- **Lost connection while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage.
+- **Editing** uses the same form and pickers. It starts from one version of the issue, sends that version's `updatedAt`, and the server refuses the edit if the issue has changed since.
 
 ## API Layer
 
@@ -151,17 +173,18 @@ Three error classes in `services/errors.ts`:
 
 ## Image Handling
 
-1. `expo-image-picker` → camera or gallery (max 5 photos)
-2. `expo-image-manipulator` → resize max 1920px, JPEG 80%
-3. Upload to Supabase Storage → get public URLs
-4. Display: `expo-image` with caching. Cards: 180px cover. Detail: 250px carousel.
+1. `expo-camera` (new report) or `expo-image-picker` (gallery, edit) → max 8 photos (`MAX_ISSUE_PHOTOS`)
+2. `expo-image-manipulator` → resize max 1920px, JPEG 85%, without metadata. The original temporary file is deleted
+3. Photos of a draft are kept in the documents folder by file name, because iOS moves the app's folder on every update
+4. Upload to Supabase Storage → get public URLs
+5. Display: `expo-image` with caching. Cards: 180px cover. Detail: 250px carousel.
 
 ## Deep Linking
 
 ```
 civitimobile://                    → Tab 1
 civitimobile://issues/{id}         → Issue detail
-civitimobile://create              → Tab 2
+civitimobile://new-issue           → New report (camera)
 civitimobile://my-issues           → Tab 3
 civitimobile://profile             → Tab 4
 civitimobile://leaderboard         → Leaderboard
@@ -184,6 +207,7 @@ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJ...
 ```
 @supabase/supabase-js    @tanstack/react-query    expo-secure-store
 expo-image-picker        expo-image-manipulator    expo-camera
+expo-location            expo-file-system
 expo-notifications       expo-updates              expo-image
 react-native-maps        @gorhom/bottom-sheet      expo-font
 ```
@@ -194,9 +218,9 @@ react-native-maps        @gorhom/bottom-sheet      expo-font
 |---|---|---|---|
 | Issues List | `/(tabs)/` | `GetIssues`, `GetCategories` | No |
 | Issue Detail | `/issues/[id]` | `GetIssueById`, `GetIssueComments` | No (view) / Yes (actions) |
-| Create Steps | `/(tabs)/create/*` | `GetCategories`, `GetAuthorities`, `EnhanceText`, `CreateIssue` | Yes |
+| New Report | `/new-issue/*` | `/places/*`, `/issues/draft-from-photos`, `/authorities/suggested`, `GetAuthorities`, `CreateIssue` | Yes |
 | My Issues | `/(tabs)/my-issues` | `GetUserIssues` | Yes |
-| Edit Issue | `/issues/[id]/edit` | `UpdateUserIssue`, `UpdateUserIssueStatus` | Yes |
+| Edit Issue | `/issues/[id]/edit` | `GetIssueById`, `/places/*`, `/authorities/suggested`, `GetAuthorities`, `UpdateUserIssue` | Yes |
 | Profile | `/(tabs)/profile` | `GetUserProfile`, `GetUserGamification` | Yes |
 | Leaderboard | `/leaderboard` | `GetGamificationLeaderboard` | Yes |
 | Badges/Achievements | `/badges`, `/achievements` | `GetUserBadges`, `GetUserAchievements` | Yes |

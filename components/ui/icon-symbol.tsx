@@ -18,7 +18,6 @@ const MAPPING = {
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'person.fill': 'person',
-  'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
   // Categories
   'wrench.fill': 'build',
@@ -49,17 +48,21 @@ const MAPPING = {
   // Camera/Photos
   'camera.fill': 'photo-camera',
   'photo.on.rectangle': 'photo-library',
+  'flashlight.on.fill': 'flashlight-on',
+  'flashlight.off.fill': 'flashlight-off',
   // Forms
   'checkmark': 'check',
   'chevron.down': 'expand-more',
   'chevron.up': 'expand-less',
   // Wizard / Create
   'wand.and.stars': 'auto-awesome',
-  'plus': 'add',
   'checkmark.circle.fill': 'check-circle',
   'circle': 'radio-button-unchecked',
   'xmark': 'close',
   'mappin.and.ellipse': 'place',
+  // Place search
+  'location.fill': 'my-location',
+  'signpost.right.fill': 'signpost',
   // Profile
   'flame.fill': 'local-fire-department',
   'pencil': 'edit',
@@ -67,7 +70,6 @@ const MAPPING = {
   'chart.bar.fill': 'leaderboard',
   'rectangle.portrait.and.arrow.right': 'logout',
   'star.fill': 'star',
-  'trophy.fill': 'emoji-events',
   // Comments
   'arrowshape.turn.up.left': 'reply',
   'trash': 'delete',

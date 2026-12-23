@@ -158,7 +158,7 @@ Use `Platform.select()` for cross-platform.
 | `ghost` | transparent | `oxfordBlue` | none | `orangeWeb20` bg |
 | `danger` | `error` | `white` | none | darken 10% |
 
-All: height 48px, radius `sm` (8px), padding `lg` (16px) horizontal, text=`button` variant. Small: 36px/14px.
+All: minimum height 48px, radius `sm` (8px), padding `lg` (16px) horizontal, text=`button` variant, centred. Small: minimum 36px/14px. Never set a fixed height: the title wraps and the button grows with large system text.
 
 ### Issue Card
 
@@ -168,6 +168,18 @@ Photo full-width 180px cover (rounded top) · category badge top-left overlay ·
 
 Height 48px · radius `sm` · border 1px: `platinum` (default) | `orangeWeb` (focus) | `error` (error) · padding horizontal `md` · font 16px · surface bg.
 
+### Report Form (new report and edit)
+
+Header with back arrow · photos · notes · category chips · title · description · "Mai multe detalii" (closed) · place and authorities as rows in one card. Bottom bar as below, always visible, full-width primary CTA, messages above it.
+
+### Camera (new report)
+
+Black in light and dark mode, white controls · shutter in the middle, "Galerie" left, "Gata (n)" right · thumbnails 64px above the shutter, each with a delete button.
+
+### Place Picker
+
+Map moves under a fixed pin · address card on top, opens the search · anything that needs attention in a card under the pin · primary CTA at the bottom, map credit below it.
+
 ### Status Badge
 
 Padding `sm`/`xxs` · radius `xs` · border 1px · text=`badge` variant · colors from Status Colors table.
@@ -176,9 +188,9 @@ Padding `sm`/`xxs` · radius `xs` · border 1px · text=`badge` variant · color
 
 White bg + top border platinum · active: `orangeWeb` · inactive: `oxfordBlue50` · icon 28px.
 
-### Sticky Bottom Bar (Issue Detail)
+### Sticky Bottom Bar (Issue Detail, Report Form)
 
-Surface bg · top border 1px platinum · padding `lg`/`md` · safe area bottom inset · left: vote button · right: "Trimite Email" primary CTA.
+Surface bg · top border 1px platinum · padding `lg`/`md` · safe area bottom inset. Issue detail: vote button left, "Trimite Email" primary CTA right.
 
 ## Layout
 
@@ -207,7 +219,7 @@ Use `expo-linear-gradient`.
 - `react-native-reanimated` for all animations
 - Micro (press, toggle): 150-200ms · Transitions (page): 250-350ms · Complex: spring-based
 - Enter/exit: `withTiming` + `Easing.bezier(0.4, 0, 0.2, 1)`
-- Vote: spring scale 1.0→1.3→1.0 · Submit success: confetti · Urgent badge: static (battery)
+- Vote: spring scale 1.0→1.3→1.0 · Submit success: check mark + haptic, no animation · Urgent badge: static (battery)
 
 ## Icons
 

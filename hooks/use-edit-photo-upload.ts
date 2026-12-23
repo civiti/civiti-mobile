@@ -3,14 +3,13 @@ import { useAuth } from '@/store/auth-context';
 import {
   compressImage,
   deleteFromStorage,
+  deleteTemporaryFile,
   MAX_FILE_SIZE,
   uploadToStorage,
 } from '@/utils/photo-upload';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
-import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-
 
 /**
  * Photo upload for the edit screen. A new report keeps its photos on the phone
@@ -77,9 +76,8 @@ export function useEditPhotoUpload(
             console.warn('[edit-photo-upload] Upload failed for asset:', err);
             hadError = true;
           } finally {
-            if (compressed) {
-              FileSystem.deleteAsync(compressed, { idempotent: true }).catch(() => {});
-            }
+            deleteTemporaryFile(asset.uri);
+            if (compressed) deleteTemporaryFile(compressed);
           }
         }
         if (newUrls.length > 0) {

@@ -104,10 +104,6 @@ export type UpdateIssueRequest = Required<CreateIssueRequest> & {
   expectedUpdatedAt: string;
 }
 
-export type UpdateIssueStatusRequest = {
-  status: IssueStatus;
-}
-
 export type IssueActionResponse = {
   success: boolean;
   message: string | null;

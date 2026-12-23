@@ -110,7 +110,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <ScrollView
         contentContainerStyle={[
@@ -220,7 +220,7 @@ export default function LoginScreen() {
             {Localization.auth.noAccount}{' '}
           </ThemedText>
           <Pressable
-            onPress={() => router.push('/register')}
+            onPress={() => router.push({ pathname: '/register', params: { next } })}
             disabled={anyLoading}
             hitSlop={12}
             accessibilityRole="link"

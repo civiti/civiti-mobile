@@ -4,6 +4,9 @@ import { apiClient } from './api-client';
 
 type Point = { latitude: number; longitude: number };
 
+/** On the street, an error with a retry is better than a long wait. */
+const TIMEOUT_MS = 10_000;
+
 /** Address suggestions for the text typed so far, nearer ones first when `near` is given. */
 export function suggestPlaces(
   text: string,
@@ -13,6 +16,7 @@ export function suggestPlaces(
   return apiClient('/places/suggest', {
     params: { q: text, lat: near?.latitude, lng: near?.longitude },
     signal,
+    timeoutMs: TIMEOUT_MS,
   });
 }
 
@@ -21,5 +25,6 @@ export function getPlaceAt(point: Point, signal?: AbortSignal): Promise<PlaceAtP
   return apiClient('/places/reverse', {
     params: { lat: point.latitude, lng: point.longitude },
     signal,
+    timeoutMs: TIMEOUT_MS,
   });
 }

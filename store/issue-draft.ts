@@ -7,6 +7,8 @@ import { getDistanceMeters } from '@/utils/distance';
 const MAX_PHOTO_SPREAD_METERS = 150;
 /** A less accurate position is only good enough to centre the map. */
 const PRECISE_ACCURACY_METERS = 50;
+/** Closer than this, only the map settled: it never stops at exactly the same point. */
+const SAME_PIN_METERS = 1;
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -24,6 +26,8 @@ export type DraftPhoto = {
   /** Where the photo was taken, when known. */
   position: DraftPosition | null;
   uploadedUrl: string | null;
+  /** It was part of a report that may have arrived, so storage must keep it. */
+  isSent?: boolean;
 };
 
 export type DraftPlace = {
@@ -54,9 +58,12 @@ export type DraftAuthority = {
 export type DraftAutofill = {
   /** The photos it was made from. With other photos it is out of date. */
   photoIds: string[];
-  hasFailed: boolean;
+  /** 'stopped' when the user preferred to write. */
+  status: 'done' | 'failed' | 'stopped';
   isCivicIssue: boolean | null;
   problemType: string | null;
+  /** The category that belongs to the problem type. The user may have chosen another one. */
+  category: IssueCategory | null;
   /** Filled in, but worth a second look. */
   unsureFields: DraftFieldName[];
   facesVisible: boolean;
@@ -80,12 +87,15 @@ export type DraftAction =
   | { type: 'restored'; draft: IssueDraft }
   | { type: 'cleared' }
   | { type: 'photoAdded'; photo: DraftPhoto }
+  | { type: 'photoLocated'; id: string; position: DraftPosition }
   | { type: 'photoRemoved'; id: string }
   | { type: 'photoUploaded'; id: string; url: string }
+  | { type: 'photosSent' }
   | { type: 'placeSet'; place: DraftPlace }
   | { type: 'fieldEdited'; change: Partial<DraftFields> }
   | { type: 'autofilled'; photoIds: string[]; response: AutofillResponse }
   | { type: 'autofillFailed'; photoIds: string[]; warning: string }
+  | { type: 'autofillStopped'; photoIds: string[] }
   | { type: 'authoritiesSuggested'; authorities: DraftAuthority[] }
   | { type: 'authoritiesEdited'; authorities: DraftAuthority[] };
 
@@ -110,7 +120,30 @@ export const EMPTY_DRAFT: IssueDraft = {
   hasEditedAuthorities: false,
 };
 
+const NO_PLACE = {
+  place: null,
+  authorities: [],
+  hasEditedAuthorities: false,
+} satisfies Partial<IssueDraft>;
+
+const NOTHING_FOUND: Omit<DraftAutofill, 'photoIds' | 'status'> = {
+  isCivicIssue: null,
+  problemType: null,
+  category: null,
+  unsureFields: [],
+  facesVisible: false,
+  licensePlatesVisible: false,
+  warning: null,
+};
+
 const FIELD_NAMES = Object.keys(EMPTY_FIELDS) as DraftFieldName[];
+
+function updatePhoto(draft: IssueDraft, id: string, change: Partial<DraftPhoto>): IssueDraft {
+  return {
+    ...draft,
+    photos: draft.photos.map((photo) => (photo.id === id ? { ...photo, ...change } : photo)),
+  };
+}
 
 function applyAutofill(
   draft: IssueDraft,
@@ -118,7 +151,7 @@ function applyAutofill(
   response: AutofillResponse,
 ): IssueDraft {
   if (response.usedFallback) {
-    return failAutofill(draft, photoIds, response.warning);
+    return endAutofill(draft, photoIds, 'failed', response.warning);
   }
 
   const proposed: DraftFields = {
@@ -139,9 +172,10 @@ function applyAutofill(
     fields: { ...proposed, ...kept },
     autofill: {
       photoIds,
-      hasFailed: false,
+      status: 'done',
       isCivicIssue: response.isCivicIssue,
       problemType: response.problemType,
+      category: response.category,
       unsureFields: FIELD_NAMES.filter(
         (name) => !isEdited(name) && response[name] != null && response.confidence[name] === 'low',
       ),
@@ -152,21 +186,20 @@ function applyAutofill(
   };
 }
 
-function failAutofill(draft: IssueDraft, photoIds: string[], warning: string | null): IssueDraft {
-  return {
-    ...draft,
-    autofill: {
-      photoIds,
-      hasFailed: true,
-      isCivicIssue: null,
-      problemType: null,
-      unsureFields: [],
-      facesVisible: false,
-      licensePlatesVisible: false,
-      warning,
-    },
-  };
+/** Ends a run without an answer. What an earlier run filled in stays, with what it knew. */
+function endAutofill(
+  draft: IssueDraft,
+  photoIds: string[],
+  status: 'failed' | 'stopped',
+  warning: string | null = null,
+): IssueDraft {
+  return { ...draft, autofill: { ...(draft.autofill ?? NOTHING_FOUND), photoIds, status, warning } };
 }
+
+const isSamePlace = (a: DraftPlace, b: DraftPlace): boolean =>
+  a.address === b.address &&
+  a.district === b.district &&
+  getDistanceMeters(a, b) < SAME_PIN_METERS;
 
 export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft {
   switch (action.type) {
@@ -176,24 +209,23 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
       return EMPTY_DRAFT;
     case 'photoAdded':
       return { ...draft, photos: [...draft.photos, action.photo] };
-    case 'photoRemoved':
-      return { ...draft, photos: draft.photos.filter((photo) => photo.id !== action.id) };
+    case 'photoLocated':
+      return updatePhoto(draft, action.id, { position: action.position });
+    case 'photoRemoved': {
+      const photos = draft.photos.filter((photo) => photo.id !== action.id);
+      // The next photos may be taken somewhere else.
+      return { ...draft, photos, ...(photos.length === 0 && NO_PLACE) };
+    }
     case 'photoUploaded':
-      return {
-        ...draft,
-        photos: draft.photos.map((photo) =>
-          photo.id === action.id ? { ...photo, uploadedUrl: action.url } : photo,
-        ),
-      };
+      return updatePhoto(draft, action.id, { uploadedUrl: action.url });
+    case 'photosSent':
+      return { ...draft, photos: draft.photos.map((photo) => ({ ...photo, isSent: true })) };
     case 'placeSet': {
+      const { place } = draft;
+      if (place && isSamePlace(place, action.place)) return draft;
       // Authorities belong to a sector, so a choice made for another one no longer fits.
-      const isSameDistrict = draft.place?.district === action.place.district;
-      return {
-        ...draft,
-        place: action.place,
-        authorities: isSameDistrict ? draft.authorities : [],
-        hasEditedAuthorities: isSameDistrict && draft.hasEditedAuthorities,
-      };
+      const isSameDistrict = place?.district === action.place.district;
+      return { ...draft, ...(!isSameDistrict && NO_PLACE), place: action.place };
     }
     case 'fieldEdited': {
       const names = Object.keys(action.change) as DraftFieldName[];
@@ -210,7 +242,9 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
     case 'autofilled':
       return applyAutofill(draft, action.photoIds, action.response);
     case 'autofillFailed':
-      return failAutofill(draft, action.photoIds, action.warning);
+      return endAutofill(draft, action.photoIds, 'failed', action.warning);
+    case 'autofillStopped':
+      return endAutofill(draft, action.photoIds, 'stopped');
     case 'authoritiesSuggested':
       return draft.hasEditedAuthorities ? draft : { ...draft, authorities: action.authorities };
     case 'authoritiesEdited':
@@ -219,6 +253,17 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
 }
 
 // ─── Questions about a draft ────────────────────────────────────
+
+/** Whether a position is good enough to put the pin there. */
+export const isPrecise = ({ accuracy }: Pick<DraftPosition, 'accuracy'>): boolean =>
+  accuracy == null || accuracy <= PRECISE_ACCURACY_METERS;
+
+/**
+ * The kind of problem the AI saw. The server puts it before the category, so it
+ * must not count once the user chose another category.
+ */
+export const getProblemType = ({ autofill, fields }: IssueDraft): string | null =>
+  autofill && autofill.category === fields.category ? autofill.problemType : null;
 
 /**
  * Where the map should open: where the first photo was taken. Null when no photo
@@ -233,7 +278,7 @@ export function getStartPosition(
   if (positions.some((other) => getDistanceMeters(first, other) > MAX_PHOTO_SPREAD_METERS)) {
     return null;
   }
-  return { ...first, isPrecise: first.accuracy == null || first.accuracy <= PRECISE_ACCURACY_METERS };
+  return { ...first, isPrecise: isPrecise(first) };
 }
 
 // ─── Saved form ─────────────────────────────────────────────────

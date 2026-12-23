@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -127,7 +126,7 @@ export default function EditProfileScreen() {
       <ScreenHeader onBack={handleBack} textColor={textColor} topInset={insets.top} />
       <KeyboardAvoidingView
         style={[styles.flex, { backgroundColor }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + Spacing.lg }]}

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, use, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { Localization } from '@/constants/localization';
@@ -21,6 +21,7 @@ import {
   parseDraft,
   draftReducer,
   serializeDraft,
+  type DraftAction,
   type DraftAuthority,
   type IssueDraft,
   type DraftFields,
@@ -36,11 +37,18 @@ export type UploadState = 'waiting' | 'uploading' | 'failed' | 'done';
 
 type IssueDraftContextValue = {
   draft: IssueDraft;
+  /** The draft right now, for work that began before the last render. */
+  getDraft: () => IssueDraft;
   /** True until the saved draft, if any, is loaded. */
   isLoading: boolean;
 
-  /** Keeps a taken or chosen photo. Rejects when it can't be read. */
-  addPhoto: (source: { uri: string; width: number }, position: DraftPosition | null) => Promise<void>;
+  /**
+   * Keeps a taken or chosen photo and deletes `source`, a temporary copy. Rejects when
+   * it can't be read. Null when there is no room for it or the flow was closed.
+   */
+  addPhoto: (source: { uri: string; width: number }) => Promise<DraftPhoto | null>;
+  /** Where a photo was taken is often known only after it was saved. */
+  setPhotoPosition: (id: string, position: DraftPosition) => void;
   removePhoto: (photo: DraftPhoto) => void;
 
   setPlace: (place: DraftPlace) => void;
@@ -53,9 +61,10 @@ type IssueDraftContextValue = {
    * Lets the AI fill in the report from the photos, after asking for consent.
    * Does nothing when these photos were already read or the user said no before.
    * `isRequested`: the user asked for it now, so ask and read again.
+   * Resolves once the user has answered. The reading goes on, see `isAutofilling`.
    */
   autofill: (options?: { isRequested?: boolean }) => Promise<void>;
-  /** The user would rather write than wait. */
+  /** The user would rather write than wait. These photos are not read again by themselves. */
   stopAutofill: () => void;
 
   /** Photos stay on the phone until this is called. */
@@ -63,6 +72,8 @@ type IssueDraftContextValue = {
   getUploadState: (photo: DraftPhoto) => UploadState;
   retryUpload: (photo: DraftPhoto) => void;
 
+  /** Call when sending starts: even a report that seems to fail can reach the server. */
+  markPhotosSent: () => void;
   /** Deletes the draft with its photos, on the phone and in storage. */
   discard: () => void;
   /** Clears the draft after it was sent. The uploaded photos now belong to the issue. */
@@ -71,20 +82,37 @@ type IssueDraftContextValue = {
 
 const IssueDraftContext = createContext<IssueDraftContextValue | null>(null);
 
+/** Only for photos that no report on the server can have. */
+function deleteUpload({ uploadedUrl, isSent }: DraftPhoto): void {
+  if (uploadedUrl && !isSent) deleteFromStorage(uploadedUrl);
+}
+
 function isSamePhotos(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 export function IssueDraftProvider({ userId, children }: { userId: string; children: ReactNode }) {
-  const [draft, dispatch] = useReducer(draftReducer, EMPTY_DRAFT);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [isLoading, setIsLoading] = useState(true);
   const storageKey = `${ISSUE_DRAFT_KEY}/${userId}`;
 
-  // The latest draft, for work that finishes after a later change.
+  // The latest draft, for work that finishes after a later change. Always up to date,
+  // also before the next render: photos are read right after they are added.
   const latest = useRef(draft);
+  const dispatch = useCallback((action: DraftAction) => {
+    latest.current = draftReducer(latest.current, action);
+    setDraft(latest.current);
+  }, []);
+  const getDraft = useCallback(() => latest.current, []);
+
+  // Work that ends after the flow was closed must not leave files behind.
+  const isOpen = useRef(false);
   useEffect(() => {
-    latest.current = draft;
-  }, [draft]);
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   // ─── Saving ───────────────────────────────────────────────────
 
@@ -102,7 +130,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
     return () => {
       isCurrent = false;
     };
-  }, [storageKey]);
+  }, [storageKey, dispatch]);
 
   const save = useCallback(
     (value: IssueDraft) => {
@@ -135,45 +163,49 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   // ─── Photos ───────────────────────────────────────────────────
 
-  const addPhoto = useCallback<IssueDraftContextValue['addPhoto']>(async (source, position) => {
-    const photo = await saveDraftPhoto(source, position);
-    if (latest.current.photos.length >= MAX_ISSUE_PHOTOS) {
-      deleteDraftPhoto(photo);
-      return;
-    }
-    dispatch({ type: 'photoAdded', photo });
-  }, []);
+  const addPhoto = useCallback<IssueDraftContextValue['addPhoto']>(
+    async (source) => {
+      const photo = await saveDraftPhoto(source);
+      if (!isOpen.current || latest.current.photos.length >= MAX_ISSUE_PHOTOS) {
+        deleteDraftPhoto(photo);
+        return null;
+      }
+      dispatch({ type: 'photoAdded', photo });
+      return photo;
+    },
+    [dispatch],
+  );
 
-  const removePhoto = useCallback((photo: DraftPhoto) => {
-    dispatch({ type: 'photoRemoved', id: photo.id });
-    deleteDraftPhoto(photo);
-    if (photo.uploadedUrl) deleteFromStorage(photo.uploadedUrl);
-  }, []);
+  const removePhoto = useCallback(
+    (photo: DraftPhoto) => {
+      dispatch({ type: 'photoRemoved', id: photo.id });
+      deleteDraftPhoto(photo);
+      deleteUpload(photo);
+    },
+    [dispatch],
+  );
 
   // ─── AI ───────────────────────────────────────────────────────
 
   const [isAutofilling, setIsAutofilling] = useState(false);
   const running = useRef<{ photoIds: string[]; controller: AbortController } | null>(null);
 
-  const stopAutofill = useCallback(() => {
+  const stopReading = useCallback(() => {
     running.current?.controller.abort();
     running.current = null;
     setIsAutofilling(false);
   }, []);
 
-  const autofill = useCallback<IssueDraftContextValue['autofill']>(
-    async ({ isRequested = false } = {}) => {
-      const photos = latest.current.photos.slice(0, MAX_DRAFT_PHOTOS);
-      const photoIds = photos.map((photo) => photo.id);
-      if (photos.length === 0) return;
+  const stopAutofill = useCallback(() => {
+    if (!running.current) return;
+    const { photoIds } = running.current;
+    stopReading();
+    dispatch({ type: 'autofillStopped', photoIds });
+  }, [dispatch, stopReading]);
 
-      const doneFor = running.current?.photoIds ?? latest.current.autofill?.photoIds;
-      const isDone = doneFor != null && isSamePhotos(doneFor, photoIds);
-      if (isDone && !(isRequested && !running.current)) return;
-
-      if (!(await ensureAiConsent(userId, { askAgain: isRequested }))) return;
-
-      stopAutofill();
+  const readPhotos = useCallback(
+    async (photos: DraftPhoto[], photoIds: string[]) => {
+      stopReading();
       const run = { photoIds, controller: new AbortController() };
       running.current = run;
       setIsAutofilling(true);
@@ -197,7 +229,24 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         }
       }
     },
-    [stopAutofill, userId],
+    [dispatch, stopReading],
+  );
+
+  const autofill = useCallback<IssueDraftContextValue['autofill']>(
+    async ({ isRequested = false } = {}) => {
+      const photos = latest.current.photos.slice(0, MAX_DRAFT_PHOTOS);
+      const photoIds = photos.map((photo) => photo.id);
+      if (photos.length === 0) return;
+
+      const doneFor = running.current?.photoIds ?? latest.current.autofill?.photoIds;
+      const isDone = doneFor != null && isSamePhotos(doneFor, photoIds);
+      if (isDone && !(isRequested && !running.current)) return;
+
+      if (await ensureAiConsent(userId, { askAgain: isRequested })) {
+        void readPhotos(photos, photoIds);
+      }
+    },
+    [readPhotos, userId],
   );
 
   useEffect(() => () => running.current?.controller.abort(), []);
@@ -212,7 +261,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
       setUploads((all) => ({ ...all, [photo.id]: 'uploading' }));
       try {
         const url = await uploadToStorage(getDraftPhotoUri(photo), userId);
-        if (latest.current.photos.some(({ id }) => id === photo.id)) {
+        if (isOpen.current && latest.current.photos.some(({ id }) => id === photo.id)) {
           dispatch({ type: 'photoUploaded', id: photo.id, url });
         } else {
           deleteFromStorage(url);
@@ -223,7 +272,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         setUploads((all) => ({ ...all, [photo.id]: 'failed' }));
       }
     },
-    [userId],
+    [dispatch, userId],
   );
 
   useEffect(() => {
@@ -250,30 +299,39 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   // ─── End ──────────────────────────────────────────────────────
 
-  const clear = useCallback(() => {
-    stopAutofill();
+  const finish = useCallback(() => {
+    stopReading();
     setIsUploadAllowed(false);
     latest.current.photos.forEach(deleteDraftPhoto);
     dispatch({ type: 'cleared' });
-  }, [stopAutofill]);
+  }, [dispatch, stopReading]);
 
   const discard = useCallback(() => {
-    latest.current.photos.forEach(({ uploadedUrl }) => {
-      if (uploadedUrl) deleteFromStorage(uploadedUrl);
-    });
-    clear();
-  }, [clear]);
+    latest.current.photos.forEach(deleteUpload);
+    finish();
+  }, [finish]);
+
+  // These never change, so an effect can depend on them.
+  const changes = useMemo(
+    () =>
+      ({
+        setPhotoPosition: (id, position) => dispatch({ type: 'photoLocated', id, position }),
+        setPlace: (place) => dispatch({ type: 'placeSet', place }),
+        editFields: (change) => dispatch({ type: 'fieldEdited', change }),
+        suggestAuthorities: (authorities) => dispatch({ type: 'authoritiesSuggested', authorities }),
+        editAuthorities: (authorities) => dispatch({ type: 'authoritiesEdited', authorities }),
+        markPhotosSent: () => dispatch({ type: 'photosSent' }),
+      }) satisfies Partial<IssueDraftContextValue>,
+    [dispatch],
+  );
 
   const value = useMemo<IssueDraftContextValue>(
     () => ({
       draft,
+      getDraft,
       isLoading,
       addPhoto,
       removePhoto,
-      setPlace: (place) => dispatch({ type: 'placeSet', place }),
-      editFields: (change) => dispatch({ type: 'fieldEdited', change }),
-      suggestAuthorities: (authorities) => dispatch({ type: 'authoritiesSuggested', authorities }),
-      editAuthorities: (authorities) => dispatch({ type: 'authoritiesEdited', authorities }),
       isAutofilling,
       autofill,
       stopAutofill,
@@ -281,10 +339,12 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
       getUploadState,
       retryUpload,
       discard,
-      finish: clear,
+      finish,
+      ...changes,
     }),
     [
       draft,
+      getDraft,
       isLoading,
       addPhoto,
       removePhoto,
@@ -295,7 +355,8 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
       getUploadState,
       retryUpload,
       discard,
-      clear,
+      finish,
+      changes,
     ],
   );
 
