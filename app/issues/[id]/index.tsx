@@ -309,7 +309,7 @@ function CommentsSection({
       {isLoading ? (
         <ActivityIndicator style={styles.commentLoader} />
       ) : isError ? (
-        <ErrorState message={commentsError?.message} onRetry={refetch} />
+        <ErrorState message={getErrorMessage(commentsError)} onRetry={refetch} />
       ) : comments.length === 0 ? (
         <ThemedText type="caption" style={{ color: textSecondary }}>
           {Localization.states.emptyComments}

@@ -159,10 +159,12 @@ it('offers to reload after a conflict and then saves against the new version', a
   await typeTitle('Titlu nou');
   await save();
   await waitFor(() => expect(alert).toHaveBeenCalled());
+  expect(screen.getByText(Localization.errors.codes.ISSUE_EDIT_CONFLICT!)).toBeTruthy();
 
   jest.mocked(getIssueById).mockResolvedValue({ ...issue, title: 'De la admin', updatedAt: 'newer' });
   lastAlertButton(text.reload)?.onPress?.();
   await screen.findByDisplayValue('De la admin');
+  expect(screen.queryByText(Localization.errors.codes.ISSUE_EDIT_CONFLICT!)).toBeNull();
   await typeTitle('Titlu final');
   await save();
 

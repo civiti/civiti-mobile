@@ -73,7 +73,13 @@ export default function EditIssueScreen() {
   } = useEditPhotoUpload(photoUrls, setPhotoUrls);
 
   // Mutations
-  const { mutate: updateIssue, isPending, isError: isMutationError, error: mutationError } = useUpdateIssue(id);
+  const {
+    mutate: updateIssue,
+    isPending,
+    isError: isMutationError,
+    error: mutationError,
+    reset: clearMutationError,
+  } = useUpdateIssue(id);
 
   // Fill the form once. Waits for a running fetch, because the server refuses
   // an edit that starts from an outdated copy.
@@ -104,11 +110,12 @@ export default function EditIssueScreen() {
   const reload = useCallback(async () => {
     const { isSuccess, error } = await refetchDetail();
     if (isSuccess) {
+      clearMutationError();
       setBase(null);
     } else {
       Alert.alert(getErrorMessage(error));
     }
-  }, [refetchDetail]);
+  }, [refetchDetail, clearMutationError]);
 
   const save = useCallback(() => {
     if (!base) return;

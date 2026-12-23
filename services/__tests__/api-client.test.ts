@@ -1,3 +1,4 @@
+import { Localization } from '@/constants/localization';
 import { apiClient, setTokenGetter } from '@/services/api-client';
 import { getIssueComments } from '@/services/comments';
 import { ApiError, NetworkError } from '@/services/errors';
@@ -74,6 +75,15 @@ it('gives up on a request that never answers', async () => {
   const result = expect(get()).rejects.toBeInstanceOf(NetworkError);
   await jest.advanceTimersByTimeAsync(45_000);
   await result;
+});
+
+it.each([
+  ['"You cannot vote on your own issue"', 'You cannot vote on your own issue'],
+  ['{"title":"Account Deleted","status":403,"detail":"This account has been deleted"}', 'This account has been deleted'],
+])('reads the reason from %s', async (body, reason) => {
+  respond(400, body, 'Bad Request');
+  await expect(get()).rejects.toMatchObject({ message: reason });
+  expect(Localization.errors.reasons[reason]).toBeTruthy();
 });
 
 it('keeps the code of an error', async () => {

@@ -79,16 +79,20 @@ export const Localization = {
         'Textul încalcă regulile comunității. Reformulează-l și încearcă din nou.',
       'You cannot vote on your own issue': 'Nu poți vota propria problemă.',
       'You have already voted on this issue': 'Ai votat deja această problemă.',
+      'You have not voted on this issue': 'Votul a fost deja retras.',
       'Can only vote on active issues': 'Poți vota doar problemele active.',
       'Issue is not active': 'Problema nu mai este activă.',
       'Issue is no longer active': 'Problema nu mai este activă.',
       'Cannot comment on non-active issues': 'Poți comenta doar la problemele active.',
       'You cannot vote on your own comment': 'Nu poți vota propriul comentariu.',
       'You have already voted on this comment': 'Ai votat deja acest comentariu.',
+      'You have not voted on this comment': 'Votul a fost deja retras.',
       'Please wait before posting another comment':
         'Așteaptă puțin înainte de a scrie alt comentariu.',
       'You have already posted this comment': 'Ai scris deja acest comentariu.',
       'You cannot block yourself': 'Nu te poți bloca pe tine.',
+      'Duplicate custom authority emails are not allowed':
+        'Două autorități au aceeași adresă de email. Păstrează doar una.',
       'This account has been deleted': 'Acest cont a fost șters.',
     } as Record<string, string | undefined>,
     // By the name of the field the server refused, in lower case
@@ -459,6 +463,7 @@ export const Localization = {
     customNameRequired: 'Numele este obligatoriu',
     customEmailRequired: 'Emailul este obligatoriu',
     customEmailInvalid: 'Adresa de email nu este validă',
+    customEmailDuplicate: 'Ai adăugat deja această adresă de email',
     // Location picker modal
     locationPickerTitle: 'Selectează locația',
     tapToPlacePin: 'Atinge harta pentru a plasa un pin',
@@ -508,7 +513,7 @@ export const Localization = {
     saveActiveTitle: 'Salvezi modificările?',
     save: 'Salvează',
     conflictMessage:
-      'Problema s-a schimbat de când ai deschis-o, iar modificările tale nu au fost salvate. Dacă o reîncarci, pierzi ce ai scris aici.',
+      'Problema s-a schimbat de când ai deschis-o. Reîncarcă pentru a vedea versiunea de acum. Ce ai scris aici și nu a fost salvat se pierde.',
     reload: 'Reîncarcă',
     adminFeedback: 'Feedback admin',
     saving: 'Se salvează...',

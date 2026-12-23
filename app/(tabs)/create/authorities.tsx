@@ -103,6 +103,10 @@ export default function CreateStep4() {
       errors.email = Localization.wizard.customEmailRequired;
     } else if (!EMAIL_REGEX.test(customEmail.trim())) {
       errors.email = Localization.wizard.customEmailInvalid;
+    } else if (
+      authorities.some((a) => a.customEmail?.toLowerCase() === customEmail.trim().toLowerCase())
+    ) {
+      errors.email = Localization.wizard.customEmailDuplicate;
     }
 
     if (Object.keys(errors).length > 0) {

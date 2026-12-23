@@ -114,14 +114,15 @@ export async function apiClient<T>(
   if (!response.ok) {
     let errorBody: ApiErrorResponse | null = null;
     try {
-      errorBody = JSON.parse(text);
+      const parsed: ApiErrorResponse | string | null = JSON.parse(text);
+      errorBody = typeof parsed === 'string' ? { error: parsed } : parsed;
     } catch {
       // Use statusText if body isn't parseable
     }
 
     throw new ApiError(
       response.status,
-      errorBody?.error || errorBody?.title || response.statusText,
+      errorBody?.error || errorBody?.detail || errorBody?.title || response.statusText,
       {
         requestId: errorBody?.requestId,
         code: errorBody?.code,
