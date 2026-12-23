@@ -15,13 +15,20 @@ export type LocationProblem = 'denied' | 'off' | 'unavailable';
 
 export type DevicePosition = DraftPosition | LocationProblem;
 
+/** For the whole phone. True when it can't be told. */
+const isLocationOn = () => Location.hasServicesEnabledAsync().catch(() => true);
+
 /** Where the phone is now. Asks for permission the first time. */
 export async function getDevicePosition(): Promise<DevicePosition> {
   try {
     const { granted } = await Location.requestForegroundPermissionsAsync();
     if (!granted) return 'denied';
     const { coords, timestamp } = await withTimeout(
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+        // Android also offers to turn on a better accuracy, again after every refusal.
+        mayShowUserSettingsDialog: !(await isLocationOn()),
+      }),
       POSITION_TIMEOUT_MS,
     );
     // iOS may answer with an earlier position, and the person has moved since.
@@ -33,8 +40,7 @@ export async function getDevicePosition(): Promise<DevicePosition> {
     };
   } catch (err) {
     console.warn('[device-position] No position:', err);
-    const isOn = await Location.hasServicesEnabledAsync().catch(() => true);
-    return isOn ? 'unavailable' : 'off';
+    return (await isLocationOn()) ? 'unavailable' : 'off';
   }
 }
 

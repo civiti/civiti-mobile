@@ -39,3 +39,23 @@ it.each([
   jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(isOn);
   expect(await getDevicePosition()).toBe(problem);
 });
+
+// On Android, "Location Accuracy" can be off while GPS is on, and the dialog would
+// come back after every photo.
+it.each([
+  ['only when location is off for the whole phone', false, true],
+  ['not when only the better accuracy is off', true, false],
+])('offers the settings of the phone %s', async (_, isOn, mayShowUserSettingsDialog) => {
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(isOn);
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue(answer(0));
+  await getDevicePosition();
+  expect(Location.getCurrentPositionAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ mayShowUserSettingsDialog }),
+  );
+});
+
+it('still finds the phone when it can not tell whether location is on', async () => {
+  jest.mocked(Location.hasServicesEnabledAsync).mockRejectedValue(new Error('unknown'));
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue(answer(0));
+  expect(await getDevicePosition()).toMatchObject({ latitude: 44.43 });
+});
