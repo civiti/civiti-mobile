@@ -5,7 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput as RNTextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -28,7 +28,7 @@ export default function ResetPasswordScreen() {
   const errorColor = useThemeColor({}, 'error');
   const errorMutedBg = useThemeColor({}, 'errorMuted');
 
-  const confirmRef = useRef<RNTextInput>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);

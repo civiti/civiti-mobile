@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -75,17 +75,15 @@ export default function EditIssueScreen() {
   const { mutate: updateStatus } = useUpdateIssueStatus(id);
 
   // Pre-fill form from fetched data (once)
-  useEffect(() => {
-    if (issue && !isPreFilled) {
-      setTitle(issue.title ?? '');
-      setDescription(issue.description ?? '');
-      const existingPhotos = (issue.photos ?? [])
-        .map((p) => p.url)
-        .filter((url): url is string => url != null);
-      setPhotoUrls(existingPhotos);
-      setIsPreFilled(true);
-    }
-  }, [issue, isPreFilled]);
+  if (issue && !isPreFilled) {
+    setIsPreFilled(true);
+    setTitle(issue.title ?? '');
+    setDescription(issue.description ?? '');
+    const existingPhotos = (issue.photos ?? [])
+      .map((p) => p.url)
+      .filter((url): url is string => url != null);
+    setPhotoUrls(existingPhotos);
+  }
 
   const validate = useCallback((): boolean => {
     let valid = true;

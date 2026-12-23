@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -55,17 +55,17 @@ export default function EditProfileScreen() {
   const [residenceType, setResidenceType] = useState<ResidenceType | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Initialize from profile data
-  useEffect(() => {
-    if (data) {
-      setDisplayName(data.displayName ?? '');
-      setDistrict(data.district ?? null);
-      const rt = data.residenceType;
-      if (rt && Object.values(ResidenceType).includes(rt as ResidenceType)) {
-        setResidenceType(rt as ResidenceType);
-      }
+  // Fill the form whenever a new version of the profile arrives
+  const [formSource, setFormSource] = useState<typeof data>();
+  if (data && data !== formSource) {
+    setFormSource(data);
+    setDisplayName(data.displayName ?? '');
+    setDistrict(data.district ?? null);
+    const rt = data.residenceType;
+    if (rt && Object.values(ResidenceType).includes(rt as ResidenceType)) {
+      setResidenceType(rt as ResidenceType);
     }
-  }, [data]);
+  }
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: updateUserProfile,

@@ -1,20 +1,45 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
+const EAS_PROJECT_ID = 'ecac8e78-3fdd-4005-b420-2d2dadb860f4';
+
+const CAMERA_PERMISSION =
+  'Civiti are nevoie de acces la cameră pentru a fotografia problemele comunitare.';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Civiti',
   slug: 'Civiti-Mobile',
-  version: '1.0.1',
+  // Also the update runtime version: raise it whenever native code or config changes.
+  version: '1.1.0',
+  runtimeVersion: { policy: 'appVersion' },
+  updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+  },
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'civitimobile',
   userInterfaceStyle: 'automatic',
-  newArchEnabled: true,
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.sorvas.civiti',
+    associatedDomains: ['applinks:civiti.ro'],
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      // The app exists only in Romanian. This also puts the system's own
+      // buttons, such as the photo picker's, in Romanian.
+      CFBundleDevelopmentRegion: 'ro',
+      CFBundleLocalizations: ['ro'],
+      // Mail apps utils/compose-email.ts looks for
+      LSApplicationQueriesSchemes: [
+        'mailto',
+        'googlegmail',
+        'ms-outlook',
+        'ymail',
+        'readdle-spark',
+        'airmail',
+        'superhuman',
+        'fastmail',
+      ],
     },
   },
   android: {
@@ -27,9 +52,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
-    edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
     package: 'com.sorvas.civiti',
+    intentFilters: [
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host: 'civiti.ro', pathPrefix: '/issue/' }],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ],
     config: {
       googleMaps: {
         apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '',
@@ -58,15 +90,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
-    'expo-secure-store',
+    ['expo-secure-store', { faceIDPermission: false }],
     [
       'expo-image-picker',
       {
-        cameraPermission:
-          'Civiti are nevoie de acces la cameră pentru a fotografia problemele comunitare.',
+        cameraPermission: CAMERA_PERMISSION,
         photosPermission:
           'Civiti are nevoie de acces la galerie pentru a selecta fotografii.',
         microphonePermission: false,
+      },
+    ],
+    [
+      'expo-camera',
+      {
+        cameraPermission: CAMERA_PERMISSION,
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        barcodeScannerEnabled: false,
       },
     ],
     [
@@ -74,12 +114,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         locationWhenInUsePermission:
           'Civiti are nevoie de acces la locație pentru a afișa harta problemelor comunitare.',
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
         isAndroidBackgroundLocationEnabled: false,
         isAndroidForegroundServiceEnabled: false,
       },
     ],
     ['expo-notifications', { color: '#FCA311', sounds: [] }],
-    'react-native-email-link',
   ],
   experiments: {
     typedRoutes: true,
@@ -88,7 +131,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     router: {},
     eas: {
-      projectId: 'ecac8e78-3fdd-4005-b420-2d2dadb860f4',
+      projectId: EAS_PROJECT_ID,
     },
   },
   owner: 'sorvas',

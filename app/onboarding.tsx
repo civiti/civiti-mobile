@@ -7,7 +7,7 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -103,7 +103,7 @@ export default function OnboardingScreen() {
   }, [width]);
 
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken<Slide>[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (viewableItems.length > 0 && viewableItems[0].index != null) {
         activeIndexRef.current = viewableItems[0].index;
         setActiveIndex(viewableItems[0].index);

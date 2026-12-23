@@ -156,7 +156,7 @@ export default function MyIssuesScreen() {
           windowSize={5}
           contentInsetAdjustmentBehavior="automatic"
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={accent} />
+            <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={accent} />
           }
           contentContainerStyle={styles.listContent}
         />

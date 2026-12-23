@@ -7,7 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput as RNTextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -32,8 +32,8 @@ import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
 export default function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const termsSheetRef = useRef<BottomSheetMethods>(null);
-  const emailRef = useRef<RNTextInput>(null);
-  const passwordRef = useRef<RNTextInput>(null);
+  const emailRef = useRef<TextInputInstance>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const backgroundColor = useThemeColor({}, 'background');
   const borderColor = useThemeColor({}, 'border');

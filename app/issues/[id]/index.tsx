@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   Share,
   StyleSheet,
   View,
@@ -44,8 +45,8 @@ import { useAuth } from '@/store/auth-context';
 import type { CommentResponse } from '@/types/comments';
 import type { ReportReason } from '@/types/reports';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
-import { openComposer } from 'react-native-email-link';
 import { buildEmailParts } from '@/utils/build-mailto';
+import { composeEmail } from '@/utils/compose-email';
 import { formatTimeAgo } from '@/utils/format-time-ago';
 
 const NOOP = () => {};
@@ -482,7 +483,7 @@ export default function IssueDetailScreen() {
   const insets = useSafeAreaInsets();
   const background = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const authoritiesYRef = useRef(0);
 
   const { requireAuth, user } = useAuth();
@@ -701,20 +702,11 @@ export default function IssueDetailScreen() {
     (authority: IssueAuthorityResponse) => {
       if (!issue || !authority.email) return;
       requireAuth(() => {
-        const { to, subject, body } = buildEmailParts({
-          authority,
-          issue,
-        });
+        const email = buildEmailParts({ authority, issue });
         emailInstructionsRef.current?.open(() => {
-          openComposer({
-            to,
-            subject,
-            body,
-            title: Localization.email.chooseApp,
-            cancelLabel: Localization.actions.cancel,
-          })
-            .then(() => {
-              emailFlowActiveRef.current = true;
+          composeEmail(email)
+            .then((opened) => {
+              emailFlowActiveRef.current = opened;
             })
             .catch((err) => {
               console.warn('[email] Failed to open email composer for issue', issue.id, err);

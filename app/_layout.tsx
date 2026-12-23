@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,14 +9,11 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import 'react-native-reanimated';
-import 'react-native-url-polyfill/auto';
 
-import {
-  FiraSans_400Regular,
-  FiraSans_600SemiBold,
-  FiraSans_700Bold,
-  FiraSans_800ExtraBold,
-} from '@expo-google-fonts/fira-sans';
+import { FiraSans_400Regular } from '@expo-google-fonts/fira-sans/400Regular';
+import { FiraSans_600SemiBold } from '@expo-google-fonts/fira-sans/600SemiBold';
+import { FiraSans_700Bold } from '@expo-google-fonts/fira-sans/700Bold';
+import { FiraSans_800ExtraBold } from '@expo-google-fonts/fira-sans/800ExtraBold';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
   NotificationBadgeContext,
