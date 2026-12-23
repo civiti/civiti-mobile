@@ -20,7 +20,7 @@ export default function TabLayout() {
   const openNewIssue = (e: TabPressEvent) => {
     e.preventDefault();
     if (loading) return;
-    router.push(session ? '/new-issue' : { pathname: '/login', params: { next: 'new-issue' } });
+    router.navigate(session ? '/new-issue' : { pathname: '/login', params: { next: 'new-issue' } });
   };
 
   const guardedTabPress = (e: TabPressEvent, onAuthed?: () => void) => {

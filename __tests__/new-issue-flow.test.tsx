@@ -49,8 +49,9 @@ jest.mock('react-native-maps', () => ({
   __esModule: true,
   default: jest.requireActual('react-native').View,
 }));
+const mockPhone = { latitude: 44.43 };
 jest.mock('@/utils/device-position', () => ({
-  getDevicePosition: async () => ({ latitude: 44.43, longitude: 26.1, accuracy: 8 }),
+  getDevicePosition: async () => ({ ...mockPhone, longitude: 26.1, accuracy: 8 }),
 }));
 jest.mock('@/utils/draft-photos', () => ({
   saveDraftPhoto: async ({ uri }: { uri: string }) => {
@@ -118,6 +119,7 @@ const elsewhere = { ...place, address: 'Strada Alta 9, București', district: 'S
 // ─── The app ────────────────────────────────────────────────────
 
 let client: QueryClient;
+let rendered: Awaited<ReturnType<typeof renderRouter>>;
 const Root = ({ children }: { children?: ReactNode }) => (
   <QueryClientProvider client={client}>
     <AuthProvider>
@@ -146,6 +148,17 @@ const app = {
   'new-issue/authorities': AuthoritiesScreen,
   'new-issue/success': SuccessScreen,
 };
+type State = { routes: { name: string; state?: State }[] } | undefined;
+/** The open screens of the flow, from the first to the one in front. */
+const getFlow = () => {
+  const names = (state: State): string[] =>
+    state?.routes.flatMap(({ name, state: inner }) =>
+      inner ? names(inner).map((screenName) => `${name}/${screenName}`) : name,
+    ) ?? [];
+  return names(rendered.getRouterState() as State)
+    .filter((name) => !name.includes('(tabs)'))
+    .map((name) => name.replace('__root/', ''));
+};
 const expectScreen = (pathname: string) => waitFor(() => expect(screen).toHavePathname(pathname));
 
 const alert = jest.spyOn(Alert, 'alert');
@@ -170,7 +183,7 @@ const type = (label: string, value: string) =>
 
 async function open(initialUrl: string, isSignedIn: boolean) {
   mockAuth.session = isSignedIn ? { user: { id: 'ana' }, access_token: 'token' } : null;
-  await renderRouter(app as never, { initialUrl });
+  rendered = await renderRouter(app as never, { initialUrl });
   await act(async () => undefined); // the session is read
 }
 async function start({ isSignedIn = true } = {}) {
@@ -187,6 +200,7 @@ const sentReports = () => jest.mocked(createIssue).mock.calls.map(([report]) => 
 beforeEach(async () => {
   jest.clearAllMocks();
   mockShots = 0;
+  mockPhone.latitude = 44.43;
   taps = 0;
   await AsyncStorage.clear();
   await setAiConsent('ana', true);
@@ -336,6 +350,73 @@ it('looks for a new place when all photos were replaced', async () => {
   await tap(new RegExp(`^${text.done}`));
   await expectScreen('/new-issue/place');
   expect(await screen.findByText(place.address!)).toBeOnTheScreen();
+});
+
+it('looks for a new place when a photo from elsewhere replaces the one it came from', async () => {
+  await start();
+  await tap(text.takePhoto);
+  await tap(new RegExp(`^${text.done}`));
+  await confirmPlace();
+  await screen.findByText('Primăria Sector 1');
+  await tap(text.changePhotos);
+  await expectScreen('/new-issue');
+
+  // The new one first, and only then the old one goes.
+  mockPhone.latitude = 44.41;
+  await act(async () => jest.advanceTimersByTimeAsync(60_000));
+  await tap(text.takePhoto);
+  await screen.findByLabelText(text.deletePhoto(2));
+  await act(async () => undefined);
+  await tap(text.deletePhoto(1));
+  await tap(new RegExp(`^${text.done}`));
+  await confirmPlace();
+  await screen.findByText('Primăria Sector 5');
+  await waitFor(() => expect(autofillFromPhotos).toHaveBeenCalledTimes(2));
+  await tap(text.send);
+
+  await screen.findByText(text.sentTitle);
+  expect(sentReports()).toMatchObject([
+    { address: elsewhere.address, district: 'Sector 5', photoUrls: ['https://x/shot-2.jpg'] },
+  ]);
+});
+
+describe('two quick taps open a screen once', () => {
+  const tapTwice = async (name: string | RegExp) => {
+    await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled());
+    const button = screen.getByRole('button', { name });
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+  };
+  const tapCreateTwice = async () => {
+    const tab = await screen.findByText(Localization.tabs.create);
+    await fireEvent.press(tab);
+    await fireEvent.press(tab);
+  };
+
+  it('from the tab to the authorities', async () => {
+    await open('/', true);
+    await tapCreateTwice();
+    await expectScreen('/new-issue');
+    expect(getFlow()).toEqual(['new-issue/index']);
+
+    await tap(text.takePhoto);
+    await tapTwice(new RegExp(`^${text.done}`));
+    await expectScreen('/new-issue/place');
+    await tapTwice(text.confirmPlace);
+    await expectScreen('/new-issue/details');
+    await tapTwice(new RegExp(`^${text.authoritiesLabel}`));
+    await expectScreen('/new-issue/authorities');
+    expect(getFlow()).toEqual(
+      ['index', 'place', 'details', 'authorities'].map((name) => `new-issue/${name}`),
+    );
+  });
+
+  it('to the sign-in', async () => {
+    await open('/', false);
+    await tapCreateTwice();
+    await expectScreen('/login');
+    expect(getFlow()).toHaveLength(1);
+  });
 });
 
 it('keeps the photos of a report that may have arrived', async () => {

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -52,6 +52,8 @@ export default function EditIssueScreen() {
   // ─── Saving ───────────────────────────────────────────────────
 
   const { mutate: updateIssue, isPending: isSaving, error: saveError } = useUpdateIssue(issue.id);
+  // Nobody would see that it failed once the screen is closed.
+  const allowRemove = usePreventRemove(isSaving);
   // Saving always sends the issue back for review, so an unchanged one is only
   // worth sending when it was rejected.
   const canSave =
@@ -66,6 +68,7 @@ export default function EditIssueScreen() {
     updateIssue(request, {
       onSuccess: () => {
         Alert.alert(text.saveSuccess);
+        allowRemove();
         router.back();
       },
       onError: (error) => {
@@ -106,10 +109,10 @@ export default function EditIssueScreen() {
       isLocked={isSaving}
       onFieldsChange={(change) => dispatch({ type: 'fieldEdited', change })}
       onChangePlace={() =>
-        router.push({ pathname: '/issues/[id]/edit/place', params: { id: issue.id } })
+        router.navigate({ pathname: '/issues/[id]/edit/place', params: { id: issue.id } })
       }
       onChangeAuthorities={() =>
-        router.push({ pathname: '/issues/[id]/edit/authorities', params: { id: issue.id } })
+        router.navigate({ pathname: '/issues/[id]/edit/authorities', params: { id: issue.id } })
       }
       onRetrySuggestions={() => void suggestions.retry()}
       messages={

@@ -12,7 +12,7 @@ import { CameraMessage } from '@/components/new-issue/camera-message';
 import { CameraNotice } from '@/components/new-issue/camera-notice';
 import { useShotPosition } from '@/components/new-issue/camera-position';
 import { usePhotoQueue } from '@/components/new-issue/photo-queue';
-import { PhotoStrip, THUMBNAIL_SIZE } from '@/components/new-issue/photo-strip';
+import { PhotoStrip, STRIP_HEIGHT } from '@/components/new-issue/photo-strip';
 import { ThemedText } from '@/components/themed-text';
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
@@ -131,11 +131,10 @@ export default function CameraScreen() {
     setIsLeaving(true);
     setIsResuming(false);
     await waitUntilSaved();
-    // The only photo may have failed.
-    if (getDraft().photos.length > 0) {
-      await Promise.all([autofill(), waitUntilLocated()]);
-      router.push('/new-issue/place');
-    }
+    const hasPhotos = () => getDraft().photos.length > 0;
+    // The only photo may have failed, or be deleted while its place is awaited.
+    if (hasPhotos()) await Promise.all([autofill(), waitUntilLocated()]);
+    if (hasPhotos()) router.navigate('/new-issue/place');
     setIsLeaving(false);
   };
 
@@ -156,6 +155,7 @@ export default function CameraScreen() {
       text.closeTitle,
       text.closeMessage,
       [
+        { text: Localization.actions.cancel, style: 'cancel' },
         { text: text.deleteDraft, style: 'destructive', onPress: () => void close(true) },
         { text: text.keepDraft, onPress: () => void close(false) },
       ],
@@ -290,11 +290,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   strip: {
-    minHeight: THUMBNAIL_SIZE,
+    minHeight: STRIP_HEIGHT,
     justifyContent: 'center',
-    marginVertical: Spacing.md,
+    marginBottom: Spacing.md,
   },
   hint: {
+    paddingTop: Spacing.md,
     paddingHorizontal: Spacing['2xl'],
     color: BrandColors.white,
     textAlign: 'center',

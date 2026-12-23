@@ -3,11 +3,20 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { Alert, AppState, BackHandler, Linking, Text, type AlertButton } from 'react-native';
+import {
+  Alert,
+  AppState,
+  BackHandler,
+  Linking,
+  StyleSheet,
+  Text,
+  type AlertButton,
+} from 'react-native';
 
 import NewIssueLayout from '@/app/new-issue/_layout';
 import CameraScreen from '@/app/new-issue/index';
 import SuccessScreen from '@/app/new-issue/success';
+import { THUMBNAIL_SIZE } from '@/components/new-issue/photo-strip';
 import { Localization } from '@/constants/localization';
 import { ISSUE_DRAFT_KEY } from '@/constants/storage-keys';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
@@ -357,6 +366,16 @@ describe('the place of a photo', () => {
   });
 });
 
+it('deletes a photo from its corner only, not from its middle', async () => {
+  await open(['old']);
+  const target = StyleSheet.flatten((await waitForPhotos(1)).props.style);
+  expect(target).toMatchObject({ width: 44, height: 44, top: 0, right: 0 });
+  // The corner sticks out by this much, into the space before the next photo.
+  const tile = StyleSheet.flatten(screen.getByLabelText(text.photo(1)).parent?.props.style);
+  expect(target.width - tile.paddingRight).toBeLessThanOrEqual(THUMBNAIL_SIZE / 2);
+  expect(target.height - tile.paddingTop).toBeLessThanOrEqual(THUMBNAIL_SIZE / 2);
+});
+
 describe('the gallery', () => {
   it('adds the chosen photos with their own place, not the place of the phone', async () => {
     jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
@@ -445,6 +464,21 @@ describe('Gata', () => {
     expect(button(text.takePhoto)).toBeEnabled();
   });
 
+  it('stays here when the only photo is deleted while its place is awaited', async () => {
+    await setAiConsent('ana', true);
+    const position = defer<typeof HERE>();
+    jest.mocked(getDevicePosition).mockReturnValue(position.promise);
+    await open();
+    await shoot();
+    await waitForPhotos(1);
+    await press(text.done);
+    await press(text.deletePhoto(1));
+    await act(async () => position.resolve(HERE));
+
+    await waitFor(() => expect(button(text.takePhoto)).toBeEnabled());
+    expect(pathname()).toBe('/new-issue');
+  });
+
   it('reads the photos again after coming back for one more', async () => {
     await setAiConsent('ana', true);
     await open();
@@ -485,6 +519,19 @@ describe('closing', () => {
     await answer(choice);
     await waitFor(() => expect(pathname()).toBe('/profile'));
     expect(await keptPhotoIds()).toEqual(kept);
+  });
+
+  it('can be called off, also on an iPhone', async () => {
+    await open();
+    await shoot();
+    await waitForPhotos(1);
+    await press(Localization.actions.close);
+    expect(alertButton(Localization.actions.cancel)?.style).toBe('cancel');
+    await answer(Localization.actions.cancel);
+    await pass(1000);
+    expect(pathname()).toBe('/new-issue');
+    await shoot();
+    await waitForPhotos(2);
   });
 
   it('keeps a photo that was still being saved, without waiting for its place', async () => {

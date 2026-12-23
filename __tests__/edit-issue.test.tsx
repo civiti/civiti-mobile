@@ -242,6 +242,24 @@ it('offers to reload after a conflict and then saves against the new version', a
   });
 });
 
+it('stays open until the save has ended, so that a failure is not missed', async () => {
+  let fail: (error: Error) => void = () => undefined;
+  jest.mocked(updateUserIssue).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+  await open();
+  await typeTitle('Titlu nou');
+  await save();
+  await leave();
+  expect(screen).toHavePathname('/issues/issue-1/edit');
+
+  await act(async () => fail(new ApiError(409, 'changed', { code: 'ISSUE_EDIT_CONFLICT' })));
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(text.saveError, text.conflictMessage, expect.anything()),
+  );
+  await waitFor(() => expect(saveButton()).toBeEnabled());
+  await leave();
+  await expectClosed();
+});
+
 it('asks first when the edit takes a public issue off the site', async () => {
   await open({ ...issue, status: 'Active' });
   await save();
@@ -388,6 +406,21 @@ describe('the authorities', () => {
     ]);
   });
 
+  it('of another category are not saved when the new ones can not be loaded', async () => {
+    jest.mocked(getPlaceAt).mockResolvedValue({ ...placeAt, district: 'Sector 5' });
+    await open();
+    await openPlace();
+    await waitFor(() => expect(screen.getByText('Sector 5')).toBeOnTheScreen());
+    await fireEvent.press(screen.getByText(report.confirmPlace));
+    await screen.findByText('Primăria S5');
+
+    jest.mocked(getSuggestedAuthorities).mockRejectedValue(new NetworkError());
+    await fireEvent.press(screen.getByRole('radio', { name: Localization.category.Safety }));
+    await screen.findByText(report.authoritiesFailed);
+    await save();
+    expect(updateUserIssue).not.toHaveBeenCalled();
+  });
+
   it('do not change by themselves when the category does', async () => {
     await open();
     await fireEvent.press(screen.getByRole('radio', { name: Localization.category.Safety }));
@@ -415,6 +448,21 @@ describe('the authorities', () => {
     await expectClosed();
     expect(sentRequest()?.authorities).toEqual([]);
   });
+});
+
+it('opens the place and the authorities once, however quickly they are tapped', async () => {
+  await open();
+  for (const [label, name] of [
+    [report.placeLabel, 'place'],
+    [report.authoritiesLabel, 'authorities'],
+  ]) {
+    const row = screen.getByLabelText(new RegExp(`^${label}`));
+    await fireEvent.press(row);
+    await fireEvent.press(row);
+    expect(screen).toHavePathname(`/issues/issue-1/edit/${name}`);
+    await leave();
+    expect(screen).toHavePathname('/issues/issue-1/edit');
+  }
 });
 
 it('keeps a title that is longer than the limit for new ones', async () => {

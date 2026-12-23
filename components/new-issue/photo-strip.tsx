@@ -13,6 +13,12 @@ import type { PendingPhoto } from './photo-queue';
 
 export const THUMBNAIL_SIZE = 64;
 const DELETE_TARGET_SIZE = 44;
+/**
+ * The delete target sticks out of the corner by this much, into the space between the
+ * photos. So a tap on the middle of a photo does not delete it.
+ */
+const TARGET_OVERHANG = Spacing.md;
+export const STRIP_HEIGHT = THUMBNAIL_SIZE + TARGET_OVERHANG;
 
 type PhotoStripProps = {
   photos: DraftPhoto[];
@@ -39,10 +45,10 @@ export function PhotoStrip({ photos, pending, onRemove }: PhotoStripProps) {
       contentContainerStyle={styles.content}
     >
       {photos.map((photo, index) => (
-        <View key={photo.id} style={styles.thumbnail}>
+        <View key={photo.id} style={styles.tile}>
           <Image
             source={{ uri: getDraftPhotoUri(photo) }}
-            style={StyleSheet.absoluteFill}
+            style={styles.thumbnail}
             contentFit="cover"
             accessible
             accessibilityRole="image"
@@ -61,18 +67,19 @@ export function PhotoStrip({ photos, pending, onRemove }: PhotoStripProps) {
         </View>
       ))}
       {pending.map(({ id, uri }, index) => (
-        <View
-          key={`pending-${id}`}
-          style={styles.thumbnail}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={Localization.newIssue.photo(photos.length + index + 1)}
-          accessibilityState={{ busy: true }}
-        >
-          {uri != null && (
-            <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-          )}
-          <ActivityIndicator color={BrandColors.white} style={styles.spinner} />
+        <View key={`pending-${id}`} style={styles.tile}>
+          <View
+            style={styles.thumbnail}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={Localization.newIssue.photo(photos.length + index + 1)}
+            accessibilityState={{ busy: true }}
+          >
+            {uri != null && (
+              <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            )}
+            <ActivityIndicator color={BrandColors.white} style={styles.spinner} />
+          </View>
         </View>
       ))}
     </ScrollView>
@@ -81,8 +88,12 @@ export function PhotoStrip({ photos, pending, onRemove }: PhotoStripProps) {
 
 const styles = StyleSheet.create({
   content: {
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.lg - TARGET_OVERHANG,
+  },
+  tile: {
+    paddingTop: TARGET_OVERHANG,
+    paddingRight: TARGET_OVERHANG,
   },
   thumbnail: {
     width: THUMBNAIL_SIZE,
@@ -99,7 +110,7 @@ const styles = StyleSheet.create({
     width: DELETE_TARGET_SIZE,
     height: DELETE_TARGET_SIZE,
     alignItems: 'flex-end',
-    padding: Spacing.xs,
+    padding: TARGET_OVERHANG + Spacing.xs,
   },
   deleteIcon: {
     padding: Spacing.xs,
