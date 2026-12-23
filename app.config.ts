@@ -58,7 +58,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'civiti.ro', pathPrefix: '/issue/' }],
+        data: [
+          { scheme: 'https', host: 'civiti.ro', pathPrefix: '/issue/' },
+          // Links in petitions sent by app version 1.0.1.
+          { scheme: 'https', host: 'civiti.ro', pathPrefix: '/issues/' },
+        ],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

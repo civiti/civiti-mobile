@@ -90,7 +90,8 @@ function chooseApp(apps: readonly MailApp[]): Promise<MailApp | null> {
  * Opens a mail app with the email filled in. On iOS the user chooses when
  * several are installed; Android offers its own choice.
  *
- * Resolves to false when the user cancels, and rejects when no app can open it.
+ * Resolves to false when the user cancels on iOS, and rejects when no app can
+ * open it. Android does not report a cancelled choice.
  */
 export async function composeEmail(email: Email): Promise<boolean> {
   if (Platform.OS !== 'ios') {

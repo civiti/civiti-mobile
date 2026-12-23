@@ -20,7 +20,8 @@ import { BorderRadius, Shadows, Spacing } from '@/constants/spacing';
 import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useWizard } from '@/store/wizard-context';
-import { reverseGeocode } from '@/utils/reverse-geocode';
+import { GEOCODE_TIMEOUT_MS, reverseGeocode } from '@/utils/reverse-geocode';
+import { withTimeout } from '@/utils/with-timeout';
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -96,7 +97,7 @@ export default function LocationPickerScreen() {
     searchTimer.current = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const results = await Location.geocodeAsync(text.trim());
+        const results = await withTimeout(Location.geocodeAsync(text.trim()), GEOCODE_TIMEOUT_MS);
         if (seq !== searchSeqRef.current) return; // stale — discard
         if (results.length > 0) {
           const { latitude: lat, longitude: lng } = results[0];

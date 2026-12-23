@@ -1,5 +1,10 @@
 import * as Location from 'expo-location';
 
+import { withTimeout } from '@/utils/with-timeout';
+
+/** On Android 13 and later a failed lookup never answers. */
+export const GEOCODE_TIMEOUT_MS = 10_000;
+
 const BUCHAREST_SECTORS = [
   'Sector 1',
   'Sector 2',
@@ -23,7 +28,10 @@ export async function reverseGeocode(
   lng: number,
 ): Promise<ReverseGeocodeResult> {
   try {
-    const results = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+    const results = await withTimeout(
+      Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }),
+      GEOCODE_TIMEOUT_MS,
+    );
     if (!results.length) {
       return { address: '', district: null };
     }

@@ -1,4 +1,5 @@
 const WEB_ORIGIN = 'https://civiti.ro';
+const WEB_HOST = 'civiti.ro';
 const ISSUE_PATH = /^\/issues?\/([^/]+)\/?$/;
 
 /**
@@ -13,10 +14,11 @@ export function rewriteWebLink(link: string): string {
   } catch {
     return link;
   }
-  if (url.origin !== WEB_ORIGIN) return link;
+  // iOS also hands over http:// links, which people get by typing no scheme.
+  if (url.host !== WEB_HOST || !/^https?:$/.test(url.protocol)) return link;
 
   const issue = ISSUE_PATH.exec(url.pathname);
   if (issue) return `/issues/${issue[1]}`;
 
-  return link.startsWith(WEB_ORIGIN) ? '/' : link;
+  return /^https?:/i.test(link) ? '/' : link;
 }
