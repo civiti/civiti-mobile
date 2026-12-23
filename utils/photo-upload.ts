@@ -2,12 +2,16 @@ import { supabase } from '@/services/auth';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 
+import { withTimeout } from './with-timeout';
+
 export const MAX_WIDTH = 1920;
 export const JPEG_QUALITY = 0.85;
 export const BUCKET = 'issue-photos';
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB server-side limit
 const SMALL_FILE_THRESHOLD = 500 * 1024; // 500KB — skip recompression below this
 
+/** Per attempt. A connection that stalls never fails by itself. */
+const UPLOAD_TIMEOUT_MS = 60_000;
 const MAX_RETRIES = 3;
 const INITIAL_DELAY_MS = 1000;
 const MAX_DELAY_MS = 8000;
@@ -92,11 +96,14 @@ export async function uploadToStorage(
     }
 
     try {
-      const { error } = await supabase.storage.from(BUCKET).upload(filePath, buffer, {
-        contentType: 'image/jpeg',
-        cacheControl: '3600',
-        upsert: true,
-      });
+      const { error } = await withTimeout(
+        supabase.storage.from(BUCKET).upload(filePath, buffer, {
+          contentType: 'image/jpeg',
+          cacheControl: '3600',
+          upsert: true,
+        }),
+        UPLOAD_TIMEOUT_MS,
+      );
 
       if (error) throw error;
 
