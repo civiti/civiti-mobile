@@ -20,8 +20,8 @@ import { Button } from '@/components/ui/button';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
-import { MIN_ISSUE_DESCRIPTION_LENGTH } from '@/constants/validation';
-import { useEditPhotoUpload, MAX_PHOTOS } from '@/hooks/use-edit-photo-upload';
+import { MAX_ISSUE_PHOTOS, MIN_ISSUE_DESCRIPTION_LENGTH } from '@/constants/validation';
+import { useEditPhotoUpload } from '@/hooks/use-edit-photo-upload';
 import { useIssueDetail } from '@/hooks/use-issue-detail';
 import { useUpdateIssue } from '@/hooks/use-update-issue';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -306,7 +306,7 @@ export default function EditIssueScreen() {
 
           {/* Photo count */}
           <ThemedText type="caption" style={{ color: textSecondary }}>
-            {Localization.myIssues.photoCount(photoUrls.length, MAX_PHOTOS)}
+            {Localization.myIssues.photoCount(photoUrls.length, MAX_ISSUE_PHOTOS)}
           </ThemedText>
 
           {/* Upload indicator */}

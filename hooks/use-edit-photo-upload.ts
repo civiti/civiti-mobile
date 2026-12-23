@@ -6,15 +6,15 @@ import {
   MAX_FILE_SIZE,
   uploadToStorage,
 } from '@/utils/photo-upload';
+import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const MAX_PHOTOS = 7;
 
 /**
- * Standalone photo upload hook for the edit screen.
- * Unlike usePhotoUpload, this is NOT tied to the wizard context.
+ * Photo upload for the edit screen. A new report keeps its photos on the phone
+ * instead, see `store/issue-draft-context.tsx`.
  */
 export function useEditPhotoUpload(
   photoUrls: string[],
@@ -43,7 +43,7 @@ export function useEditPhotoUpload(
   /** Call when a save starts: even a save that seems to fail can reach the server. */
   const markPhotosSent = useCallback(() => unsentUrls.current.clear(), []);
 
-  const remainingSlots = MAX_PHOTOS - photoUrls.length;
+  const remainingSlots = MAX_ISSUE_PHOTOS - photoUrls.length;
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -86,7 +86,7 @@ export function useEditPhotoUpload(
           setPhotoUrls((prev) => [...prev, ...newUrls]);
         }
         if (hadError) {
-          setError(Localization.wizard.uploadFailed);
+          setError(Localization.myIssues.uploadFailed);
         }
       } finally {
         setIsUploading(false);
@@ -101,7 +101,7 @@ export function useEditPhotoUpload(
 
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setError(Localization.wizard.permissionDenied);
+        setError(Localization.myIssues.permissionDenied);
         return;
       }
 
@@ -115,7 +115,7 @@ export function useEditPhotoUpload(
       await processAndUpload(result.assets.slice(0, remainingSlots));
     } catch (err) {
       console.warn('[edit-photo-upload] Camera picker failed:', err);
-      setError(Localization.wizard.uploadFailed);
+      setError(Localization.myIssues.uploadFailed);
     }
   }, [remainingSlots, processAndUpload]);
 
@@ -125,7 +125,7 @@ export function useEditPhotoUpload(
 
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError(Localization.wizard.permissionDenied);
+        setError(Localization.myIssues.permissionDenied);
         return;
       }
 
@@ -140,7 +140,7 @@ export function useEditPhotoUpload(
       await processAndUpload(result.assets.slice(0, remainingSlots));
     } catch (err) {
       console.warn('[edit-photo-upload] Gallery picker failed:', err);
-      setError(Localization.wizard.uploadFailed);
+      setError(Localization.myIssues.uploadFailed);
     }
   }, [remainingSlots, processAndUpload]);
 
@@ -163,5 +163,3 @@ export function useEditPhotoUpload(
     remainingSlots,
   };
 }
-
-export { MAX_PHOTOS };

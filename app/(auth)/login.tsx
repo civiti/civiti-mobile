@@ -7,7 +7,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,13 @@ export default function LoginScreen() {
   const textSecondary = useThemeColor({}, 'textSecondary');
   const errorColor = useThemeColor({}, 'error');
   const errorMutedBg = useThemeColor({}, 'errorMuted');
+
+  // Set when signing in was only a stop on the way to reporting.
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const leave = useCallback(() => {
+    if (next === 'new-issue') router.replace('/new-issue');
+    else router.back();
+  }, [next]);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,7 +77,7 @@ export default function LoginScreen() {
         console.warn('[auth] Email sign-in error:', authError.message);
         setError(Localization.auth.errors.invalidCredentials);
       } else {
-        router.back();
+        leave();
       }
     } catch (err) {
       console.warn('[auth] Email sign-in failed:', err);
@@ -78,7 +85,7 @@ export default function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [email, password]);
+  }, [email, password, leave]);
 
   const handleOAuth = useCallback(async (provider: 'google' | 'apple') => {
     setError(null);
@@ -89,7 +96,7 @@ export default function LoginScreen() {
         console.warn('[auth] OAuth sign-in error:', authError.message);
         setError(Localization.auth.errors.oauthFailed);
       } else if (data) {
-        router.back();
+        leave();
       }
       // data=null + error=null means user cancelled — do nothing
     } catch (err) {
@@ -98,7 +105,7 @@ export default function LoginScreen() {
     } finally {
       setOauthLoading(null);
     }
-  }, []);
+  }, [leave]);
 
   return (
     <KeyboardAvoidingView

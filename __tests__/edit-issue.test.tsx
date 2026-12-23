@@ -5,6 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import EditIssueScreen from '@/app/issues/[id]/edit';
 import { Localization } from '@/constants/localization';
+import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import { ApiError, NetworkError } from '@/services/errors';
 import { getIssueById } from '@/services/issues';
 import { updateUserIssue } from '@/services/user';
@@ -107,7 +108,7 @@ async function addPhoto(url: string) {
     assets: [{ uri: 'file://new.jpg', width: 100, height: 100 }],
   });
   await fireEvent.press(screen.getByText(text.gallery));
-  await screen.findByText(text.photoCount(3, 7));
+  await screen.findByText(text.photoCount(3, MAX_ISSUE_PHOTOS));
 }
 const removePhoto = (number: number) =>
   fireEvent.press(screen.getByLabelText(`${text.deletePhoto} ${number}`));

@@ -16,6 +16,13 @@ export default function TabLayout() {
   const { session, loading } = useAuth();
   const { badgeCount, clearBadge } = useNotificationBadge();
 
+  // Reporting covers the tabs, so this one opens it instead of switching.
+  const openNewIssue = (e: TabPressEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    router.push(session ? '/new-issue' : { pathname: '/login', params: { next: 'new-issue' } });
+  };
+
   const guardedTabPress = (e: TabPressEvent, onAuthed?: () => void) => {
     if (loading) {
       e.preventDefault();
@@ -55,7 +62,7 @@ export default function TabLayout() {
           title: Localization.tabs.create,
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="plus.circle.fill" color={color} />,
         }}
-        listeners={{ tabPress: guardedTabPress }}
+        listeners={{ tabPress: openNewIssue }}
       />
       <Tabs.Screen
         name="my-issues"

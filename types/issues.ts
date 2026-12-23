@@ -116,23 +116,6 @@ export type IssueActionResponse = {
   updatedAt: string | null;
 }
 
-export type EnhanceTextRequest = {
-  description: string;
-  desiredOutcome?: string | null;
-  communityImpact?: string | null;
-  category: IssueCategory;
-  location?: string | null;
-}
-
-export type EnhanceTextResponse = {
-  enhancedDescription: string | null;
-  enhancedDesiredOutcome: string | null;
-  enhancedCommunityImpact: string | null;
-  usedOriginalText: boolean;
-  warning: string | null;
-  isRateLimited: boolean;
-}
-
 export type IssueFilters = Pick<
   GetIssuesParams,
   'category' | 'urgency' | 'status' | 'sortBy' | 'sortDescending'

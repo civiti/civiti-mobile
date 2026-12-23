@@ -3,8 +3,6 @@ import type { PagedResult } from '@/types/api';
 import type {
   CreateIssueRequest,
   CreateIssueResponse,
-  EnhanceTextRequest,
-  EnhanceTextResponse,
   GetIssuesParams,
   IssueDetailResponse,
   IssueListResponse,
@@ -44,12 +42,6 @@ export function removeVoteFromIssue(id: string): Promise<void> {
 
 export function confirmEmailSent(id: string): Promise<void> {
   return apiClient(`/issues/${id}/email-sent`, { method: 'POST' });
-}
-
-export function enhanceText(
-  data: EnhanceTextRequest,
-): Promise<EnhanceTextResponse> {
-  return apiClient('/issues/enhance-text', { method: 'POST', body: denormalizeBody(data) });
 }
 
 export function generateIssuePosterUrl(id: string): string {
