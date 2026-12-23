@@ -57,6 +57,7 @@ hooks/                        # One hook per data concern
   use-update-issue.ts         # useMutation: save an edited one
   use-suggested-authorities.ts # useQuery: authorities that fit the problem + keeps the draft in line
   use-place-search.ts         # useQuery: address search and the address at a point
+  use-announcement.ts         # VoiceOver reads a message when it appears
 
 services/
   api-client.ts               # Fetch wrapper (base URL, auth headers, error mapping)
@@ -115,10 +116,15 @@ Root Stack
 
 Three screens for someone standing in the street: **camera → place → details**. A returning user with 3 photos needs 7 taps and no typing: the tab, 3 photos, "Gata", "Confirmă locul", "Trimite". `__tests__/new-issue-flow.test.tsx` counts them.
 
-- **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, and that suggested authorities follow the sector and the category until the user chooses.
-- **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of an abandoned report stay on the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends.
+- **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, that suggested authorities follow the sector and the category until the user chooses, and that a place goes away together with the photo it came from.
+- **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of an abandoned report stay on the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends, if the user stays on that screen. An upload that stalls is given up after a minute per try, so it ends as "failed" and can be repeated.
+- **What was sent is what was on the screen.** "Trimite" stops the AI, and a change after the tap calls it off.
 - **Consent.** Photos go to the AI only after `ensureAiConsent()`. Without it, everything works by hand.
-- **Lost connection while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage.
+- **Lost connection while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage. The mark is saved before the request goes out, so it survives closing the app. It comes off only when the server refused the report (4xx except 408).
+- **No answer about the place.** The user can choose the sector and type the address. The choice goes as soon as the pin moves or the server answers.
+- **Screen readers.** Android reads a new message from `accessibilityLiveRegion`. iOS does not, so messages that matter also use `useAnnouncement()`.
+- **Notifications.** `useNotifications()` asks only once the report is sent or the flow is closed.
+- **Deleted account.** Its draft and photos are deleted from the phone with `deleteSavedDraft()`.
 - **Editing** uses the same form and pickers. It starts from one version of the issue, sends that version's `updatedAt`, and the server refuses the edit if the issue has changed since.
 
 ## API Layer

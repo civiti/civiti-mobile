@@ -231,28 +231,31 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 - Every photo remembers where it was taken: from the phone's location, or from the file when it comes from the gallery
 - Camera refused: explanation + "Deschide Setări"; the gallery still works
 - A kept draft is there again with "Ai o sesizare începută." and "Începe alta"
-- Closing with photos asks: "Păstrează" | "Șterge"
+- Closing with photos asks: "Păstrează" | "Șterge" | "Anulează"
 
 ### Place
 - The map opens where the photos were taken, or in the city centre when that is not known. The pin stays in the middle and the map moves under it
 - Address and sector above the pin; a tap opens the address search, which also accepts a typed address
 - "Folosește locația mea"
 - Near the border of a sector: a choice between the sectors. Outside București: a message, and no way on
+- Without an answer of the server: "Reîncearcă", or a choice of any sector together with a typed address
 - "Confirmă locul"
 
 ### Details ("Verifică și trimite")
 - While the user confirms the place, AI reads the photos (after asking once for consent) and fills in category, title, description and urgency. "Scriu eu" stops it
-- Uncertain fields are marked "Verifică". A note warns about faces and licence plates, because the photos will be public
+- A note says what the AI filled in, also inside "Mai multe detalii". Uncertain fields are marked "Verifică"
+- Another note names the photos that show faces or licence plates, because the photos will be public
 - **Categorie** (chips) · **Titlu** (required, max 150) · **Descriere** (required, 10-2000)
 - "Mai multe detalii": urgency, desired outcome, community impact (optional)
-- **Loc** and **Trimitem către** (authorities) open their own screens. Authorities are chosen automatically from the sector and the kind of problem; the user can choose others or type one (max 5)
-- "Trimite" is always visible. Photos upload in the background; a tap before they are done sends the report as soon as they are
+- **Loc** and **Autorități responsabile** open their own screens. Authorities are chosen automatically from the sector and the kind of problem; the user can choose others or type one (max 5)
+- "Trimite" is always visible. Photos upload in the background. After a tap before they are done, the user is asked to stay on the screen, and the report goes out as soon as they are
 
 ### After sending
-- Success screen: what happens next, "Vezi problemele mele", close
-- The report may have arrived although the connection broke: the draft stays, and the user is asked to check "Ale mele" before sending again
+- Success screen: what happens next, "Vezi problemele mele", close. Civiti itself sends nothing to the authorities: after the review, people send the emails
+- The question about notifications waits until here, so it does not come over the camera
+- The report may have arrived although the connection broke: the draft stays, and the user is asked to check "Ale mele" before sending again, also after the app was closed
 
-**Draft saving**: automatic on every change, per account, on the phone only.
+**Draft saving**: automatic on every change, per account, on the phone only. Deleted together with the account.
 
 **API**: `GET /api/places/reverse`, `GET /api/places/suggest`, `POST /api/issues/draft-from-photos`, `GET /api/authorities/suggested`, `GET /api/authorities`, `POST /api/issues` with `CreateIssueRequest`
 
