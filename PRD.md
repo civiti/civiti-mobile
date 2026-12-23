@@ -18,7 +18,7 @@ Civic engagement platform for Romanian citizens to pressure local authorities th
 
 | Concern | Choice |
 |---|---|
-| Framework | Expo 54 / React Native 0.81 |
+| Framework | Expo SDK 58 / React Native 0.88 |
 | Navigation | Expo Router (file-based, tabs) |
 | State | TanStack Query (server) + React Context (auth) |
 | Auth | Supabase Auth (Google, Apple, email+password) |
