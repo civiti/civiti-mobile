@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isRunningInExpoGo } from 'expo';
-import { router } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import {
   createContext,
@@ -100,9 +100,41 @@ export function useNotificationBadge(): NotificationBadgeValue {
   return ctx;
 }
 
+// ── When to ask ──
+
+/** Long enough to see that the report was sent, before the question covers it. */
+const AFTER_REPORT_MS = 1000;
+
+/**
+ * Returns a function that waits while the user is reporting a problem: that flow already
+ * asks for the camera and the location. It ends with its success screen, or when it is
+ * closed. Signing in on the way to it is a part of it.
+ */
+function useEndOfReport(): () => Promise<void> {
+  const pathname = usePathname();
+  const { next } = useGlobalSearchParams<{ next?: string }>();
+  const isReporting = pathname.startsWith('/new-issue')
+    ? pathname !== '/new-issue/success'
+    : next === 'new-issue';
+
+  const latest = useRef({ isReporting, waiting: [] as (() => void)[] });
+  useEffect(() => {
+    latest.current.isReporting = isReporting;
+    if (!isReporting) latest.current.waiting.splice(0).forEach((resume) => resume());
+  }, [isReporting]);
+
+  return useCallback(async () => {
+    while (latest.current.isReporting) {
+      await new Promise<void>((resolve) => latest.current.waiting.push(resolve));
+      await new Promise((resolve) => setTimeout(resolve, AFTER_REPORT_MS));
+    }
+  }, []);
+}
+
 // ── Main hook (called once in root layout) ──
 export function useNotifications(): NotificationBadgeValue {
   const { session } = useAuth();
+  const waitForEndOfReport = useEndOfReport();
   const [badgeCount, setBadgeCount] = useState(0);
   const promptingRef = useRef(false);
   const prevSessionRef = useRef<typeof session | undefined>(undefined);
@@ -172,18 +204,16 @@ export function useNotifications(): NotificationBadgeValue {
       );
       if (asked === 'true' || cancelled) return;
 
-      // Double-tap guard
-      if (promptingRef.current) return;
-      promptingRef.current = true;
-
       // Wait for auth modal dismissal animation to settle
       await new Promise<void>((resolve) => {
         requestIdleCallback(() => resolve(), { timeout: 1000 });
       });
-      if (cancelled) {
-        promptingRef.current = false;
-        return;
-      }
+      await waitForEndOfReport();
+      if (cancelled) return;
+
+      // Double-tap guard. Only now, because a renewed session starts this again meanwhile.
+      if (promptingRef.current) return;
+      promptingRef.current = true;
 
       // Pre-permission alert
       Alert.alert(
@@ -265,7 +295,7 @@ export function useNotifications(): NotificationBadgeValue {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, waitForEndOfReport]);
 
   // Sign-out: clear local notification state (backend deregistration happens
   // before signOut via deregisterAndCleanupPushToken while auth token is valid)
