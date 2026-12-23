@@ -14,7 +14,7 @@ export function getIssueComments(
   params?: GetCommentsParams,
 ): Promise<PagedResult<CommentResponse>> {
   return apiClient(`/issues/${issueId}/comments`, {
-    authenticated: false,
+    authOptional: true,
     params: { ...params },
   });
 }
@@ -30,7 +30,7 @@ export function createComment(
 }
 
 export function getComment(id: string): Promise<CommentResponse> {
-  return apiClient(`/comments/${id}`, { authenticated: false });
+  return apiClient(`/comments/${id}`, { authOptional: true });
 }
 
 export function updateComment(

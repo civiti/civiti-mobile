@@ -6,9 +6,13 @@ export type PagedResult<T> = {
   totalPages: number;
 }
 
+/** The server's own errors use `error`; validation errors use `title` and `errors`. */
 export type ApiErrorResponse = {
-  error: string;
+  error?: string;
+  code?: string;
   requestId?: string;
+  title?: string;
+  errors?: Record<string, string[]>;
 }
 
 export type PaginationParams = {

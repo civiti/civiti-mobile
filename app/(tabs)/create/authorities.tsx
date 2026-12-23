@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -21,6 +22,7 @@ import { WizardProgress } from '@/components/wizard-progress';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
+import { MAX_AUTHORITIES } from '@/constants/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuthorities } from '@/hooks/use-authorities';
 import { useWizard } from '@/store/wizard-context';
@@ -65,6 +67,8 @@ export default function CreateStep4() {
       const isSelected = authorities.some((a) => a.authorityId === id);
       if (isSelected) {
         setAuthorities(authorities.filter((a) => a.authorityId !== id));
+      } else if (authorities.length >= MAX_AUTHORITIES) {
+        Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
       } else {
         // Store display name/email for the review screen preview
         setAuthorities([
@@ -106,6 +110,11 @@ export default function CreateStep4() {
       return;
     }
 
+    if (authorities.length >= MAX_AUTHORITIES) {
+      Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
+      return;
+    }
+
     setAuthorities([
       ...authorities,
       {
@@ -121,10 +130,14 @@ export default function CreateStep4() {
   }, [customName, customEmail, authorities, setAuthorities]);
 
   const handleNext = useCallback(() => {
-    // Authorities are optional — always allow proceeding
+    // Authorities are optional. A draft from an older version may hold too many.
+    if (authorities.length > MAX_AUTHORITIES) {
+      Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
+      return;
+    }
     setLastCompletedStep(4);
     router.push('/create/review');
-  }, [setLastCompletedStep]);
+  }, [authorities.length, setLastCompletedStep]);
 
   const totalSelected = authorities.length;
 

@@ -16,9 +16,10 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useProfile } from '@/hooks/use-profile';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { deregisterAndCleanupPushToken } from '@/services/notifications';
+import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
+import { getErrorMessage } from '@/utils/error-message';
 
 type ToggleField =
   | 'issueUpdatesEnabled'
@@ -98,14 +99,12 @@ export default function SettingsScreen() {
   }, [handleToggle]);
 
   const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
-    mutationFn: async () => {
-      await deregisterAndCleanupPushToken().catch((err) =>
-        console.warn('[settings] Push token cleanup failed before delete:', err),
-      );
-      return deleteUserAccount();
-    },
+    mutationFn: deleteUserAccount,
     onSuccess: () => {
-      signOut()
+      // The server removed this account's push tokens and its login, so only
+      // this phone's own data is left to clear.
+      clearStoredPushToken()
+        .then(() => signOut({ scope: 'local' }))
         .then(({ error }) => {
           if (error) {
             console.warn('[settings] Sign out after delete failed:', error);
@@ -121,7 +120,7 @@ export default function SettingsScreen() {
     },
     onError: (err) => {
       console.warn('[settings] Delete account failed:', err);
-      Alert.alert(Localization.settings.deleteFailed);
+      Alert.alert(getErrorMessage(err, Localization.settings.deleteFailed));
     },
   });
 

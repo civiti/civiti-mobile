@@ -61,6 +61,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTokenGetter(null);
   }, [session]);
 
+  // Votes and blocked users depend on who asks, so what was loaded before the
+  // session is loaded again. Must stay below the effect that sets the token.
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) void queryClient.invalidateQueries({ queryKey: ['issues'] });
+  }, [userId, queryClient]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,

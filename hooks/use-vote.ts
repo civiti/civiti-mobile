@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Alert } from 'react-native';
 
 import { removeVoteFromIssue, voteForIssue } from '@/services/issues';
 import type { IssueDetailResponse } from '@/types/issues';
+import { getErrorMessage } from '@/utils/error-message';
 
 export function useVote(issueId: string) {
   const queryClient = useQueryClient();
@@ -33,6 +35,7 @@ export function useVote(issueId: string) {
         queryClient.setQueryData(detailKey, context.previous);
       }
       console.warn('[vote] Failed to toggle vote for issue', issueId, err);
+      Alert.alert(getErrorMessage(err));
     },
 
     onSettled: () => {

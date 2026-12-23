@@ -96,19 +96,12 @@ export type CreateIssueResponse = {
   createdAt: string;
 }
 
-export type UpdateIssueRequest = {
-  title?: string | null;
-  description?: string | null;
-  category?: IssueCategory;
-  address?: string | null;
-  district?: string | null;
-  authorities?: IssueAuthorityInput[] | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  urgency?: UrgencyLevel;
-  desiredOutcome?: string | null;
-  communityImpact?: string | null;
-  photoUrls?: string[] | null;
+/** Replaces the whole issue: a field left out is refused or cleared by the server. */
+export type UpdateIssueRequest = Required<CreateIssueRequest> & {
+  /** Every edit is reviewed again, so the server accepts only true. */
+  resubmit: true;
+  /** `updatedAt` of the version that was edited. */
+  expectedUpdatedAt: string;
 }
 
 export type UpdateIssueStatusRequest = {

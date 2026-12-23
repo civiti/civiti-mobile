@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from 'react-native';
@@ -21,13 +20,15 @@ import { Button } from '@/components/ui/button';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { MIN_ISSUE_DESCRIPTION_LENGTH } from '@/constants/validation';
 import { useEditPhotoUpload, MAX_PHOTOS } from '@/hooks/use-edit-photo-upload';
 import { useIssueDetail } from '@/hooks/use-issue-detail';
-import { useUpdateIssue, useUpdateIssueStatus } from '@/hooks/use-update-issue';
+import { useUpdateIssue } from '@/hooks/use-update-issue';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { ApiError, AuthError, NetworkError } from '@/services/errors';
+import { ApiError } from '@/services/errors';
+import type { IssueDetailResponse } from '@/types/issues';
+import { buildUpdateRequest, getPhotoUrls } from '@/utils/build-update-request';
+import { getErrorMessage } from '@/utils/error-message';
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 2000;
@@ -36,7 +37,6 @@ export default function EditIssueScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scheme = useColorScheme() ?? 'light';
   const background = useThemeColor({}, 'background');
   const surface = useThemeColor({}, 'surface');
   const border = useThemeColor({}, 'border');
@@ -45,15 +45,16 @@ export default function EditIssueScreen() {
   const errorColor = useThemeColor({}, 'error');
   const accent = useThemeColor({}, 'accent');
 
-  // Fetch current issue data for pre-fill
-  const { data: issue, isLoading: isLoadingDetail, isError: isDetailError, refetch: refetchDetail } = useIssueDetail(id);
+  const { data: issue, isFetching, refetch: refetchDetail } = useIssueDetail(id);
+
+  // The version the form was filled from, and that a save replaces. A refetch
+  // while the user is typing must not change it.
+  const [base, setBase] = useState<IssueDetailResponse | null>(null);
 
   // Form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
-  const [resubmit, setResubmit] = useState(false);
-  const [isPreFilled, setIsPreFilled] = useState(false);
 
   // Validation
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -67,22 +68,20 @@ export default function EditIssueScreen() {
     pickFromCamera,
     pickFromGallery,
     removePhoto,
+    markPhotosSent,
     remainingSlots,
   } = useEditPhotoUpload(photoUrls, setPhotoUrls);
 
   // Mutations
   const { mutate: updateIssue, isPending, isError: isMutationError, error: mutationError } = useUpdateIssue(id);
-  const { mutate: updateStatus } = useUpdateIssueStatus(id);
 
-  // Pre-fill form from fetched data (once)
-  if (issue && !isPreFilled) {
-    setIsPreFilled(true);
+  // Fill the form once. Waits for a running fetch, because the server refuses
+  // an edit that starts from an outdated copy.
+  if (issue && !base && !isFetching) {
+    setBase(issue);
     setTitle(issue.title ?? '');
     setDescription(issue.description ?? '');
-    const existingPhotos = (issue.photos ?? [])
-      .map((p) => p.url)
-      .filter((url): url is string => url != null);
-    setPhotoUrls(existingPhotos);
+    setPhotoUrls(getPhotoUrls(issue));
   }
 
   const validate = useCallback((): boolean => {
@@ -93,8 +92,8 @@ export default function EditIssueScreen() {
     } else {
       setTitleError(null);
     }
-    if (!description.trim()) {
-      setDescriptionError(Localization.myIssues.descriptionRequired);
+    if (description.trim().length < MIN_ISSUE_DESCRIPTION_LENGTH) {
+      setDescriptionError(Localization.myIssues.descriptionTooShort(MIN_ISSUE_DESCRIPTION_LENGTH));
       valid = false;
     } else {
       setDescriptionError(null);
@@ -102,71 +101,84 @@ export default function EditIssueScreen() {
     return valid;
   }, [title, description]);
 
+  const reload = useCallback(async () => {
+    const { isSuccess, error } = await refetchDetail();
+    if (isSuccess) {
+      setBase(null);
+    } else {
+      Alert.alert(getErrorMessage(error));
+    }
+  }, [refetchDetail]);
+
+  const save = useCallback(() => {
+    if (!base) return;
+    markPhotosSent();
+    updateIssue(
+      buildUpdateRequest(base, {
+        title: title.trim(),
+        description: description.trim(),
+        photoUrls,
+      }),
+      {
+        onSuccess: () => {
+          Alert.alert(Localization.myIssues.saveSuccess);
+          router.back();
+        },
+        onError: (err) => {
+          if (err instanceof ApiError && err.code === 'ISSUE_EDIT_CONFLICT') {
+            Alert.alert(Localization.myIssues.saveError, Localization.myIssues.conflictMessage, [
+              { text: Localization.actions.cancel, style: 'cancel' },
+              { text: Localization.myIssues.reload, onPress: () => void reload() },
+            ]);
+          } else {
+            Alert.alert(Localization.myIssues.saveError, getErrorMessage(err));
+          }
+        },
+      },
+    );
+  }, [base, markPhotosSent, updateIssue, title, description, photoUrls, router, reload]);
+
   const handleSave = useCallback(() => {
     // Defense-in-depth: prevent double-tap
     if (isPending || isUploading) return;
 
     if (!validate()) return;
 
-    updateIssue(
-      {
-        title: title.trim(),
-        description: description.trim(),
-        photoUrls,
-      },
-      {
-        onSuccess: () => {
-          // Fire-and-forget resubmit when toggle is on and issue was rejected
-          if (resubmit && issue?.status === 'Rejected') {
-            updateStatus(
-              { status: 'Submitted' },
-              {
-                onError: (err) => {
-                  console.warn('[edit-issue] Resubmit status update failed:', err);
-                },
-              },
-            );
-          }
-          Alert.alert(Localization.myIssues.saveSuccess);
-          router.back();
-        },
-        onError: (err) => {
-          console.warn('[edit-issue] Save failed:', err);
-          if (err instanceof AuthError || (err instanceof ApiError && err.status === 401)) {
-            Alert.alert(Localization.errors.noPermission);
-          } else if (err instanceof NetworkError) {
-            Alert.alert(Localization.errors.noConnection);
-          } else if (err instanceof ApiError && err.status === 429) {
-            Alert.alert(Localization.errors.tooManyRequests);
-          } else {
-            Alert.alert(Localization.myIssues.saveError, err instanceof Error ? err.message : undefined);
-          }
-        },
-      },
-    );
-  }, [isPending, isUploading, validate, updateIssue, updateStatus, title, description, photoUrls, resubmit, issue?.status, router]);
+    if (base?.status === 'Active') {
+      Alert.alert(Localization.myIssues.saveActiveTitle, Localization.myIssues.reviewNoticeActive, [
+        { text: Localization.actions.cancel, style: 'cancel' },
+        { text: Localization.myIssues.save, onPress: save },
+      ]);
+    } else {
+      save();
+    }
+  }, [isPending, isUploading, validate, base?.status, save]);
 
   const atLimit = remainingSlots <= 0;
 
   // ─── Loading / Error states ─────────────────────────────────
 
-  if (isLoadingDetail) {
+  if (!base) {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={accent} />
-        </View>
+        {isFetching ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={accent} />
+          </View>
+        ) : (
+          <ErrorState onRetry={refetchDetail} />
+        )}
       </View>
     );
   }
 
-  if (isDetailError || !issue) {
-    return (
-      <View style={[styles.container, { backgroundColor: background }]}>
-        <ErrorState onRetry={refetchDetail} />
-      </View>
-    );
-  }
+  // Saving always sends the issue back for review, so an unchanged one is only
+  // worth sending when it was rejected.
+  const isUnchanged =
+    title.trim() === base.title &&
+    description.trim() === base.description &&
+    photoUrls.join() === getPhotoUrls(base).join();
+  const canSave = !isPending && !isUploading && (!isUnchanged || base.status === 'Rejected');
 
   return (
     <KeyboardAvoidingView
@@ -318,29 +330,16 @@ export default function EditIssueScreen() {
           {photoUrls.length > 0 ? <PhotoGrid urls={photoUrls} onRemove={removePhoto} /> : null}
         </View>
 
-        {/* Resubmit toggle — only for rejected issues */}
-        {issue.status === 'Rejected' ? (
-          <View style={[styles.toggleRow, { borderColor: border }]}>
-            <View style={styles.toggleTextGroup}>
-              <ThemedText type="bodyBold">{Localization.myIssues.resubmitToggle}</ThemedText>
-              <ThemedText type="caption" style={{ color: textSecondary }}>
-                {Localization.myIssues.resubmitHint}
-              </ThemedText>
-            </View>
-            <Switch
-              value={resubmit}
-              onValueChange={setResubmit}
-              trackColor={{ false: Colors[scheme].border, true: Colors[scheme].accent }}
-              thumbColor={Colors[scheme].surface}
-              accessibilityLabel={Localization.myIssues.resubmitToggle}
-            />
-          </View>
-        ) : null}
+        <ThemedText type="caption" style={{ color: textSecondary }}>
+          {base.status === 'Active'
+            ? Localization.myIssues.reviewNoticeActive
+            : Localization.myIssues.reviewNotice}
+        </ThemedText>
 
         {/* Mutation error */}
         {isMutationError ? (
           <ThemedText type="caption" style={{ color: errorColor }}>
-            {mutationError?.message ?? Localization.myIssues.saveError}
+            {getErrorMessage(mutationError, Localization.myIssues.saveError)}
           </ThemedText>
         ) : null}
       </ScrollView>
@@ -360,7 +359,7 @@ export default function EditIssueScreen() {
           title={isPending ? Localization.myIssues.saving : Localization.myIssues.saveChanges}
           variant="primary"
           onPress={handleSave}
-          disabled={isPending || isUploading}
+          disabled={!canSave}
           isLoading={isPending}
         />
       </View>
@@ -422,19 +421,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.md,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    gap: Spacing.md,
-  },
-  toggleTextGroup: {
-    flex: 1,
-    gap: Spacing.xxs,
   },
   bottomBar: {
     padding: Spacing.lg,

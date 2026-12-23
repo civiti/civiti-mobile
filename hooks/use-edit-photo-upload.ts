@@ -8,7 +8,7 @@ import {
 } from '@/utils/photo-upload';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 const MAX_PHOTOS = 7;
 
@@ -23,6 +23,25 @@ export function useEditPhotoUpload(
   const { user } = useAuth();
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Photos uploaded here that were never part of a save. Only these may be
+  // deleted: any other photo can belong to the published issue, or to the
+  // approved version an administrator compares the edit with.
+  const unsentUrls = useRef(new Set<string>());
+  const isMounted = useRef(false);
+
+  useEffect(() => {
+    const unsent = unsentUrls.current;
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      unsent.forEach(deleteFromStorage);
+      unsent.clear();
+    };
+  }, []);
+
+  /** Call when a save starts: even a save that seems to fail can reach the server. */
+  const markPhotosSent = useCallback(() => unsentUrls.current.clear(), []);
 
   const remainingSlots = MAX_PHOTOS - photoUrls.length;
 
@@ -48,7 +67,12 @@ export function useEditPhotoUpload(
 
             compressed = await compressImage(asset.uri, asset.width, asset.fileSize ?? undefined);
             const publicUrl = await uploadToStorage(compressed, user.id);
-            newUrls.push(publicUrl);
+            if (isMounted.current) {
+              unsentUrls.current.add(publicUrl);
+              newUrls.push(publicUrl);
+            } else {
+              deleteFromStorage(publicUrl);
+            }
           } catch (err) {
             console.warn('[edit-photo-upload] Upload failed for asset:', err);
             hadError = true;
@@ -123,7 +147,7 @@ export function useEditPhotoUpload(
   const removePhoto = useCallback(
     (url: string) => {
       setPhotoUrls((prev) => prev.filter((u) => u !== url));
-      deleteFromStorage(url);
+      if (unsentUrls.current.delete(url)) deleteFromStorage(url);
     },
     [setPhotoUrls],
   );
@@ -135,6 +159,7 @@ export function useEditPhotoUpload(
     pickFromCamera,
     pickFromGallery,
     removePhoto,
+    markPhotosSent,
     remainingSlots,
   };
 }

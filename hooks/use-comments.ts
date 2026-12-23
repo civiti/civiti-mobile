@@ -7,7 +7,6 @@ import {
 import { useCallback, useMemo } from 'react';
 import { Alert } from 'react-native';
 
-import { Localization } from '@/constants/localization';
 import {
   createComment,
   deleteComment,
@@ -17,24 +16,20 @@ import {
   voteCommentHelpful,
 } from '@/services/comments';
 import type { PagedResult } from '@/types/api';
-import { ApiError } from '@/services/errors';
 import type {
   CommentResponse,
   CreateCommentRequest,
   GetCommentsParams,
   UpdateCommentRequest,
 } from '@/types/comments';
+import { getErrorMessage } from '@/utils/error-message';
 
 type UseCommentsParams = Omit<GetCommentsParams, 'page' | 'pageSize'>;
 
 const PAGE_SIZE = 12;
 
 function showMutationError(err: unknown) {
-  const message =
-    err instanceof ApiError && err.status === 429
-      ? Localization.errors.tooManyRequests
-      : Localization.errors.generic;
-  Alert.alert(message);
+  Alert.alert(getErrorMessage(err));
 }
 
 export function useComments(issueId: string, params?: UseCommentsParams) {

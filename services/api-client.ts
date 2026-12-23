@@ -112,18 +112,22 @@ export async function apiClient<T>(
   }
 
   if (!response.ok) {
-    let message = response.statusText;
-    let requestId: string | undefined;
-
+    let errorBody: ApiErrorResponse | null = null;
     try {
-      const errorBody: ApiErrorResponse = JSON.parse(text);
-      message = errorBody.error || message;
-      requestId = errorBody.requestId;
+      errorBody = JSON.parse(text);
     } catch {
       // Use statusText if body isn't parseable
     }
 
-    throw new ApiError(response.status, message, requestId);
+    throw new ApiError(
+      response.status,
+      errorBody?.error || errorBody?.title || response.statusText,
+      {
+        requestId: errorBody?.requestId,
+        code: errorBody?.code,
+        fieldErrors: errorBody?.errors,
+      },
+    );
   }
 
   return (text ? JSON.parse(text) : undefined) as T;

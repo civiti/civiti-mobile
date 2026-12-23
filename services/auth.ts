@@ -265,8 +265,9 @@ export function signUp(
   });
 }
 
-export function signOut() {
-  return supabase.auth.signOut();
+/** Pass `{ scope: 'local' }` to end only the session on this phone. */
+export function signOut(options?: { scope: 'local' }) {
+  return supabase.auth.signOut(options);
 }
 
 export function getSession() {

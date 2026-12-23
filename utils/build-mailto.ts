@@ -1,6 +1,6 @@
 import { Localization } from '@/constants/localization';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
-import { formatDateRomanian } from '@/utils/format-date-romanian';
+import { getIssueUrl } from '@/utils/issue-url';
 
 type BuildMailtoParams = {
   authority: IssueAuthorityResponse;
@@ -16,8 +16,8 @@ export type EmailParts = {
 const { petition } = Localization.email;
 
 /**
- * Build a legally-compliant petition email per Romanian OG 27/2002.
- * Contains placeholder brackets the user must fill in their email client.
+ * Build the petition email required by O.G. 27/2002, with the same text as the
+ * website and the server. The user fills in the [ ] placeholders in their email app.
  */
 export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailParts {
   const to = authority.email ?? '';
@@ -29,45 +29,25 @@ export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailP
   const locationString =
     locationParts.filter(Boolean).join(', ') || petition.locationFallback;
 
-  const createdDate = formatDateRomanian(issue.createdAt);
-  const currentDate = formatDateRomanian(new Date().toISOString());
-
-  const communityImpactSection = issue.communityImpact?.trim()
-    ? `\n${issue.communityImpact.trim()}`
-    : '';
-
-  const desiredOutcomeText = issue.desiredOutcome?.trim()
-    ? issue.desiredOutcome.trim()
-    : petition.defaultDesiredOutcome;
-
   const photoCount = issue.photos?.length ?? 0;
   const photosSection =
     photoCount > 0 ? `${petition.photosAttachment(photoCount)}\n` : '';
 
   const authorityName = authority.name ?? petition.authorityFallback;
 
-  const body = `${petition.salutation(authorityName)}
-
-${petition.petitionerLine}
-
-${issue.title ?? ''}
-
-${petition.locationLabel} ${locationString}
-${petition.dateLabel} ${createdDate}
-
-${issue.description ?? ''}${communityImpactSection}
-
-${desiredOutcomeText}
-
-${photosSection}${petition.linkPrefix} https://civiti.ro/issues/${issue.id}
-
-${petition.legalParagraph}
-
-${petition.registrationRequest}
-
-${petition.closing}
-${petition.namePlaceholder}
-${currentDate}`;
+  const body = [
+    petition.salutation(authorityName),
+    petition.petitionerLine,
+    `${petition.issueLabel} ${issue.title ?? ''}\n${petition.locationLabel} ${locationString}`,
+    issue.description?.trim(),
+    issue.communityImpact?.trim(),
+    issue.desiredOutcome?.trim() || petition.defaultDesiredOutcome,
+    `${photosSection}${petition.linkPrefix} ${getIssueUrl(issue.id)}`,
+    petition.legalParagraph,
+    petition.signature,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   return { to, subject, body };
 }

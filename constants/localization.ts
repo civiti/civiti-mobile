@@ -66,6 +66,42 @@ export const Localization = {
     notFound: 'Nu a fost găsit',
     tooManyRequests: 'Prea multe cereri. Încearcă mai târziu.',
     generic: 'A apărut o eroare. Încearcă din nou.',
+    signInAgain: 'Sesiunea a expirat. Conectează-te din nou.',
+    // By the server's `code`
+    codes: {
+      ISSUE_NOT_EDITABLE: 'Problema nu mai poate fi editată.',
+      ISSUE_EDIT_CONFLICT: 'Problema s-a schimbat de când ai deschis-o.',
+      ISSUE_STATUS_CONFLICT: 'Starea problemei s-a schimbat între timp. Reîncarcă pagina.',
+    } as Record<string, string | undefined>,
+    // By the server's text, for the errors that have no code
+    reasons: {
+      'Content violates community guidelines':
+        'Textul încalcă regulile comunității. Reformulează-l și încearcă din nou.',
+      'You cannot vote on your own issue': 'Nu poți vota propria problemă.',
+      'You have already voted on this issue': 'Ai votat deja această problemă.',
+      'Can only vote on active issues': 'Poți vota doar problemele active.',
+      'Issue is not active': 'Problema nu mai este activă.',
+      'Issue is no longer active': 'Problema nu mai este activă.',
+      'Cannot comment on non-active issues': 'Poți comenta doar la problemele active.',
+      'You cannot vote on your own comment': 'Nu poți vota propriul comentariu.',
+      'You have already voted on this comment': 'Ai votat deja acest comentariu.',
+      'Please wait before posting another comment':
+        'Așteaptă puțin înainte de a scrie alt comentariu.',
+      'You have already posted this comment': 'Ai scris deja acest comentariu.',
+      'You cannot block yourself': 'Nu te poți bloca pe tine.',
+      'This account has been deleted': 'Acest cont a fost șters.',
+    } as Record<string, string | undefined>,
+    // By the name of the field the server refused, in lower case
+    fields: {
+      title: 'Titlul trebuie să aibă între 1 și 200 de caractere.',
+      description: 'Descrierea trebuie să aibă între 10 și 2000 de caractere.',
+      address: 'Verifică adresa.',
+      district: 'Lipsește sectorul. Alege din nou locația pe hartă.',
+      authorities: 'Poți alege cel mult 5 autorități.',
+      photourls: 'Ai adăugat prea multe fotografii.',
+      desiredoutcome: 'Rezultatul dorit poate avea cel mult 1000 de caractere.',
+      communityimpact: 'Impactul asupra comunității poate avea cel mult 1000 de caractere.',
+    } as Record<string, string | undefined>,
   },
 
   // CTAs
@@ -210,7 +246,7 @@ export const Localization = {
     promptTitle: 'Ai trimis emailul?',
     promptYes: 'Da, am trimis',
     promptNo: 'Nu',
-    sentSuccess: 'Email confirmat! +10 puncte',
+    sentSuccess: 'Mulțumim! Emailul a fost numărat.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
     chooseApp: 'Alege aplicația de email',
     defaultApp: 'Aplicația de email implicită',
@@ -219,36 +255,31 @@ export const Localization = {
       'Emailul conține câmpuri marcate cu [ ] pe care trebuie să le completezi cu datele tale personale înainte de trimitere.',
     instructionsPlaceholders: [
       '[NUMELE TĂU COMPLET] → numele tău legal complet',
-      '[CNP-UL TĂU] → codul numeric personal',
       '[ADRESA TA DE DOMICILIU] → adresa completă',
-      '[ADRESA TA DE EMAIL] → emailul tău',
       '[NUMĂRUL TĂU DE TELEFON] → telefonul tău',
     ] as readonly string[],
     instructionsNote:
-      'Conform OG 27/2002, petiția trebuie să conțină datele tale de identificare pentru a fi luată în considerare.',
+      'Conform O.G. 27/2002, petiția trebuie să conțină numele și adresa ta pentru a fi luată în considerare.',
     instructionsContinue: 'Am înțeles, deschide emailul',
-    // Petition template strings (OG 27/2002)
+    // Petition template (O.G. 27/2002), the same text as on the website
     petition: {
       subjectTemplate: (title: string) =>
         `Petiție - [NUMELE TĂU COMPLET] - ${title}`,
       salutation: (authorityName: string) => `Către: ${authorityName}`,
       petitionerLine:
-        'Subsemnatul/a [NUMELE TĂU COMPLET], CNP: [CNP-UL TĂU], domiciliat(ă) în [ADRESA TA DE DOMICILIU], email: [ADRESA TA DE EMAIL], telefon: [NUMĂRUL TĂU DE TELEFON], vă adresez prezenta petiție prin care solicit să luați măsuri în legătură cu următoarea problemă:',
+        'Subsemnatul/a [NUMELE TĂU COMPLET], cu domiciliul în [ADRESA TA DE DOMICILIU], vă adresez următoarea petiție:',
+      issueLabel: 'Problemă:',
       locationLabel: 'Locație:',
-      dateLabel: 'Data sesizării:',
       locationFallback: 'Locație nespecificată',
       authorityFallback: 'Autoritate',
       defaultDesiredOutcome:
         'Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.',
       photosAttachment: (count: number) =>
         `La prezenta petiție anexez ${count} ${count === 1 ? 'fotografie care documentează' : 'fotografii care documentează'} problema semnalată.`,
-      linkPrefix: 'Link către documentația completă:',
+      linkPrefix: 'Documentație completă:',
       legalParagraph:
-        'Conform O.G. 27/2002 privind reglementarea activității de soluționare a petițiilor, vă rog să îmi comunicați răspunsul la adresa de domiciliu menționată mai sus sau prin email la [ADRESA TA DE EMAIL], în termenul legal de 30 de zile.',
-      registrationRequest:
-        'De asemenea, vă rog să îmi comunicați numărul de înregistrare al acestei petiții pe adresa de email menționată mai sus, pentru a putea urmări soluționarea acesteia.',
-      closing: 'Cu stimă,',
-      namePlaceholder: '[NUMELE TĂU COMPLET]',
+        'Conform O.G. 27/2002, vă rog să îmi comunicați numărul de înregistrare al petiției și răspunsul în termenul legal de 30 de zile.',
+      signature: 'Cu stimă,\n[NUMELE TĂU COMPLET]\nTelefon: [NUMĂRUL TĂU DE TELEFON]',
     },
   },
 
@@ -418,6 +449,7 @@ export const Localization = {
         : n === 1
           ? '1 autoritate selectată'
           : `${n} autorități selectate`,
+    maxAuthorities: (max: number) => `Poți alege cel mult ${max} autorități.`,
     addCustomAuthority: 'Adaugă autoritate personalizată',
     customAuthorityName: 'Nume autoritate',
     customAuthorityEmail: 'Email autoritate',
@@ -470,14 +502,20 @@ export const Localization = {
     emptyAction: 'Creează o problemă',
     editTitle: 'Editează problema',
     saveChanges: 'Salvează modificările',
-    resubmitToggle: 'Retrimite pentru aprobare',
-    resubmitHint: 'Problema va fi retrimisă pentru aprobare',
+    reviewNotice: 'După salvare, un administrator va verifica problema.',
+    reviewNoticeActive:
+      'După salvare, problema nu mai apare public până când un administrator aprobă modificările. Voturile se păstrează.',
+    saveActiveTitle: 'Salvezi modificările?',
+    save: 'Salvează',
+    conflictMessage:
+      'Problema s-a schimbat de când ai deschis-o, iar modificările tale nu au fost salvate. Dacă o reîncarci, pierzi ce ai scris aici.',
+    reload: 'Reîncarcă',
     adminFeedback: 'Feedback admin',
     saving: 'Se salvează...',
     saveSuccess: 'Modificările au fost salvate',
     saveError: 'Eroare la salvare',
     titleRequired: 'Titlul este obligatoriu',
-    descriptionRequired: 'Descrierea este obligatorie',
+    descriptionTooShort: (min: number) => `Descrierea trebuie să aibă cel puțin ${min} caractere`,
     titleLabel: 'Titlu',
     titlePlaceholder: 'Un titlu scurt și descriptiv',
     descriptionLabel: 'Descriere',
@@ -587,7 +625,7 @@ export const Localization = {
     dangerSection: 'Zona periculoasă',
     deleteAccount: 'Șterge contul',
     deleteConfirmTitle: 'Șterge contul',
-    deleteConfirmMessage: 'Ești sigur? Această acțiune este ireversibilă. Toate datele tale vor fi șterse permanent.',
+    deleteConfirmMessage: 'Contul și datele tale personale vor fi șterse definitiv. Problemele, fotografiile și comentariile publicate rămân vizibile, fără numele tău.',
     deleteConfirmYes: 'Da, șterge contul',
     deleteFailed: 'Ștergerea contului a eșuat. Încearcă din nou.',
     toggleFailed: 'Actualizarea setării a eșuat.',

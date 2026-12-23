@@ -14,8 +14,8 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import type { IssueListResponse } from '@/types/issues';
 import { formatTimeAgo } from '@/utils/format-time-ago';
 
-// Statuses where the user can edit
-const EDITABLE_STATUSES: IssueStatus[] = ['Draft', 'Submitted', 'Rejected'];
+// Statuses in which the server accepts an edit from the owner
+const EDITABLE_STATUSES: IssueStatus[] = ['Submitted', 'UnderReview', 'Rejected', 'Active'];
 
 function isValidIssueStatus(s: string): s is IssueStatus {
   return ['Draft', 'Submitted', 'UnderReview', 'Active', 'Resolved', 'Rejected', 'Cancelled'].includes(s);

@@ -33,7 +33,10 @@ export function updateUserProfile(
 }
 
 export function deleteUserAccount(): Promise<void> {
-  return apiClient('/user/account', { method: 'DELETE' });
+  return apiClient('/user/account/delete', {
+    method: 'POST',
+    body: { confirmation: 'DELETE' },
+  });
 }
 
 export async function getUserIssues(
