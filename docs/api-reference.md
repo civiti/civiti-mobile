@@ -86,7 +86,7 @@ Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `
 ### User
 | Method | Path | operationId | Auth |
 |---|---|---|---|
-| POST | `/api/user/account/delete` | `DeleteUserAccount` | Yes, body `{ "confirmation": "DELETE" }` |
+| POST | `/api/user/account/delete` | `DeleteUserAccount` | Yes, body `{ "confirmation": "DELETE" }`, optional `appleAuthorizationCode` |
 | DELETE | `/api/user/account` | `DeleteUserAccountLegacy` | Only for app version 1.0.1 |
 | GET | `/api/user/gamification` | `GetUserGamification` | Yes |
 | GET | `/api/user/issues` | `GetUserIssues` | Yes |

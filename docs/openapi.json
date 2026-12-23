@@ -3372,7 +3372,7 @@
           "User"
         ],
         "summary": "Delete user account (soft delete)",
-        "description": "Permanently soft-deletes the authenticated user's account. Requires a JSON body with confirmation=\"DELETE\". All personal data is anonymized and the Supabase Auth account is removed (best-effort). The user's issues and comments are preserved with author shown as 'Deleted User'. This action cannot be undone. Rate limited to 3 attempts per hour.",
+        "description": "Permanently soft-deletes the authenticated user's account. Requires a JSON body with confirmation=\"DELETE\". All personal data is anonymized and the Supabase Auth account is removed (best-effort). The user's issues and comments are preserved with author shown as 'Deleted User'. This action cannot be undone. Send appleAuthorizationCode, from a Sign in with Apple made just before, to also end the app's access to the user's Apple account; the deletion succeeds even if that step fails. Rate limited to 3 attempts per hour.",
         "operationId": "DeleteUserAccount",
         "requestBody": {
           "content": {
@@ -5722,6 +5722,11 @@
           "confirmation": {
             "minLength": 1,
             "type": "string"
+          },
+          "appleAuthorizationCode": {
+            "maxLength": 1000,
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
