@@ -22,6 +22,14 @@ function buildQuery(params: Record<string, string>): string {
     .join('&');
 }
 
+function toHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+}
+
 export function buildMailtoUrl({ to, subject, body }: Email): string {
   const recipient = encodeURIComponent(to).replace(/%40/g, '@');
   return `mailto:${recipient}?${buildQuery({ subject, body })}`;
@@ -59,7 +67,7 @@ export const IOS_MAIL_APPS: readonly MailApp[] = [
     label: 'Airmail',
     probe: 'airmail://',
     buildUrl: ({ to, subject, body }) =>
-      `airmail://compose?${buildQuery({ to, subject, htmlBody: body })}`,
+      `airmail://compose?${buildQuery({ to, subject, htmlBody: toHtml(body) })}`,
   },
   {
     label: 'Superhuman',

@@ -39,6 +39,14 @@ it('keeps the whole subject and body, whatever characters they contain', () => {
   expect(params.size).toBe(2);
 });
 
+it('keeps paragraphs and symbols in Airmail, which reads the body as HTML', () => {
+  const airmail = IOS_MAIL_APPS.find((app) => app.label === 'Airmail')!;
+  const url = airmail.buildUrl({ ...email, body: 'Bună ziua,\n\nLățime < 1 m & fără <semn>' });
+  expect(decodeURIComponent(url.split('htmlBody=')[1])).toBe(
+    'Bună ziua,<br><br>Lățime &lt; 1 m &amp; fără &lt;semn&gt;',
+  );
+});
+
 it('opens the only available app without asking', async () => {
   mockInstalled('mailto:');
   const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
