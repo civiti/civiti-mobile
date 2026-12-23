@@ -29,7 +29,7 @@ Visual conventions for Civiti-Mobile. Matches civiti.ro web brand. All values in
 | Token | Light | Dark | Usage |
 |---|---|---|---|
 | `success` / `successMuted` | `#28A745` / `#DCFCE7` | `#4ADE80` / `#14532D` | Resolved, positive |
-| `error` / `errorMuted` | `#DC3545` / `#FFF1F0` | `#F87171` / `#450A0A` | Rejected, errors |
+| `error` / `errorMuted` | `#B02A37` / `#FFF1F0` | `#F87171` / `#450A0A` | Errors. At least 4.5:1 on `background`, `surface` and `errorMuted` |
 | `info` / `infoMuted` | `#1890FF` / `#E6F7FF` | `#60A5FA` / `#1A3A47` | Active status |
 
 ### Dark Mode
