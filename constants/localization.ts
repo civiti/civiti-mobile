@@ -432,7 +432,6 @@ export const Localization = {
     enhanceWithAI: 'Îmbunătățește cu AI',
     enhancing: 'Se îmbunătățește...',
     enhanceFailed: 'Îmbunătățirea a eșuat. Încearcă din nou.',
-    enhanceNoChange: 'Textul nu a putut fi îmbunătățit.',
     enhanceRateLimited: 'Prea multe cereri. Încearcă mai târziu.',
     charCount: (n: number, max: number) => `${n}/${max}`,
     titleRequired: 'Titlul este obligatoriu',
@@ -464,6 +463,7 @@ export const Localization = {
     customEmailRequired: 'Emailul este obligatoriu',
     customEmailInvalid: 'Adresa de email nu este validă',
     customEmailDuplicate: 'Ai adăugat deja această adresă de email',
+    duplicateAuthorities: 'Două autorități au aceeași adresă de email. Șterge una dintre ele.',
     // Location picker modal
     locationPickerTitle: 'Selectează locația',
     tapToPlacePin: 'Atinge harta pentru a plasa un pin',
@@ -623,6 +623,8 @@ export const Localization = {
     achievementsNotif: 'Realizări',
     accountSection: 'Cont',
     blockedUsersRow: 'Utilizatori blocați',
+    aiSection: 'Asistență AI',
+    aiText: 'Trimite textul sesizării către AI când cer îmbunătățirea lui',
     legalSection: 'Legal',
     privacyPolicy: 'Politica de confidențialitate',
     termsOfService: 'Termeni și condiții',
@@ -635,6 +637,15 @@ export const Localization = {
     deleteConfirmYes: 'Da, șterge contul',
     deleteFailed: 'Ștergerea contului a eșuat. Încearcă din nou.',
     toggleFailed: 'Actualizarea setării a eșuat.',
+  },
+
+  // Asked once before text goes to the AI provider
+  aiConsent: {
+    title: 'Folosești ajutorul AI?',
+    message:
+      'Textul, categoria și adresa sesizării vor fi trimise către Anthropic (serviciul Claude), o companie din SUA, care propune o formulare mai clară. Numele tău nu este trimis.\n\nPoți scrie sesizarea și fără AI. Îți poți schimba alegerea din Setări.',
+    accept: 'Folosește AI',
+    decline: 'Scriu eu',
   },
 
   // Notifications

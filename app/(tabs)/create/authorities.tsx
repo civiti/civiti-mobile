@@ -26,6 +26,7 @@ import { MAX_AUTHORITIES } from '@/constants/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuthorities } from '@/hooks/use-authorities';
 import { useWizard } from '@/store/wizard-context';
+import { getAuthorityProblem } from '@/utils/authority-problem';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -134,14 +135,15 @@ export default function CreateStep4() {
   }, [customName, customEmail, authorities, setAuthorities]);
 
   const handleNext = useCallback(() => {
-    // Authorities are optional. A draft from an older version may hold too many.
-    if (authorities.length > MAX_AUTHORITIES) {
-      Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
+    // Choosing none is fine.
+    const problem = getAuthorityProblem(authorities);
+    if (problem) {
+      Alert.alert(problem);
       return;
     }
     setLastCompletedStep(4);
     router.push('/create/review');
-  }, [authorities.length, setLastCompletedStep]);
+  }, [authorities, setLastCompletedStep]);
 
   const totalSelected = authorities.length;
 

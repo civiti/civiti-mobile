@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { canConfirmWithApple, requestAppleAuthorizationCode } from '@/services/a
 import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
+import { ensureAiTextConsent, hasAiTextConsent, withdrawAiTextConsent } from '@/utils/ai-consent';
 import { getErrorMessage } from '@/utils/error-message';
 
 type ToggleField =
@@ -99,6 +100,28 @@ export default function SettingsScreen() {
     setAchievements(v);
     handleToggle('achievementsEnabled', v);
   }, [handleToggle]);
+
+  const userId = user?.id;
+  const [allowsAiText, setAllowsAiText] = useState(false);
+  useEffect(() => {
+    if (userId) void hasAiTextConsent(userId).then(setAllowsAiText);
+  }, [userId]);
+
+  const handleAiText = useCallback(async (isAllowed: boolean) => {
+    if (!userId) return;
+    if (isAllowed) {
+      setAllowsAiText(await ensureAiTextConsent(userId));
+      return;
+    }
+    setAllowsAiText(false);
+    try {
+      await withdrawAiTextConsent(userId);
+    } catch (err) {
+      console.warn('[settings] Withdrawing AI consent failed:', err);
+      Alert.alert(Localization.settings.toggleFailed);
+      setAllowsAiText(true);
+    }
+  }, [userId]);
 
   const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
     mutationFn: async () => {
@@ -220,6 +243,18 @@ export default function SettingsScreen() {
               <ThemedText type="body">{Localization.settings.blockedUsersRow}</ThemedText>
               <IconSymbol name="chevron.right" size={20} color={textColor} />
             </Pressable>
+          </View>
+        </View>
+
+        {/* AI */}
+        <View style={styles.section}>
+          <ThemedText type="h3">{Localization.settings.aiSection}</ThemedText>
+          <View style={[styles.card, { backgroundColor: surfaceColor, borderColor }]}>
+            <Toggle
+              label={Localization.settings.aiText}
+              value={allowsAiText}
+              onValueChange={handleAiText}
+            />
           </View>
         </View>
 

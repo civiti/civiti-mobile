@@ -10,5 +10,8 @@ module.exports = {
   preset: 'jest-expo',
   moduleNameMapper: {
     '^expo-modules-core$': expoModulesCore,
+    // The real module needs native code; this in-memory one ships with the package.
+    '^@react-native-async-storage/async-storage$':
+      '@react-native-async-storage/async-storage/jest/async-storage-mock',
   },
 };
