@@ -631,6 +631,7 @@ export const Localization = {
     deleteAccount: 'Șterge contul',
     deleteConfirmTitle: 'Șterge contul',
     deleteConfirmMessage: 'Contul și datele tale personale vor fi șterse definitiv. Problemele, fotografiile și comentariile publicate rămân vizibile, fără numele tău.',
+    deleteConfirmApple: 'Apple îți va cere să confirmi, ca să oprim și accesul aplicației la contul tău Apple.',
     deleteConfirmYes: 'Da, șterge contul',
     deleteFailed: 'Ștergerea contului a eșuat. Încearcă din nou.',
     toggleFailed: 'Actualizarea setării a eșuat.',

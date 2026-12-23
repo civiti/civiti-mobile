@@ -32,10 +32,11 @@ export function updateUserProfile(
   return apiClient('/user/profile', { method: 'PUT', body: data });
 }
 
-export function deleteUserAccount(): Promise<void> {
+/** The Apple code lets the server end the app's access to the user's Apple account. */
+export function deleteUserAccount(appleAuthorizationCode: string | null): Promise<void> {
   return apiClient('/user/account/delete', {
     method: 'POST',
-    body: { confirmation: 'DELETE' },
+    body: { confirmation: 'DELETE', ...(appleAuthorizationCode && { appleAuthorizationCode }) },
   });
 }
 

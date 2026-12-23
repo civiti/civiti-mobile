@@ -16,6 +16,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useProfile } from '@/hooks/use-profile';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { canConfirmWithApple, requestAppleAuthorizationCode } from '@/services/auth';
 import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
@@ -31,7 +32,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const usesApple = canConfirmWithApple(user);
   const { data, isLoading, isError, refetch } = useProfile();
 
   const textColor = useThemeColor({}, 'text');
@@ -99,8 +101,14 @@ export default function SettingsScreen() {
   }, [handleToggle]);
 
   const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
-    mutationFn: deleteUserAccount,
-    onSuccess: () => {
+    mutationFn: async () => {
+      const appleCode = usesApple ? await requestAppleAuthorizationCode() : null;
+      if (appleCode === 'cancelled') return false;
+      await deleteUserAccount(appleCode);
+      return true;
+    },
+    onSuccess: (isDeleted) => {
+      if (!isDeleted) return;
       // The server removed this account's push tokens and its login, so only
       // this phone's own data is left to clear.
       clearStoredPushToken()
@@ -128,7 +136,9 @@ export default function SettingsScreen() {
     if (isDeleting) return;
     Alert.alert(
       Localization.settings.deleteConfirmTitle,
-      Localization.settings.deleteConfirmMessage,
+      usesApple
+        ? `${Localization.settings.deleteConfirmMessage}\n\n${Localization.settings.deleteConfirmApple}`
+        : Localization.settings.deleteConfirmMessage,
       [
         { text: Localization.actions.cancel, style: 'cancel' },
         {
@@ -138,7 +148,7 @@ export default function SettingsScreen() {
         },
       ],
     );
-  }, [isDeleting, deleteAccount]);
+  }, [isDeleting, deleteAccount, usesApple]);
 
   const handleBack = useCallback(() => {
     router.back();
