@@ -117,7 +117,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-location',
       {
         locationWhenInUsePermission:
-          'Civiti are nevoie de acces la locație pentru a afișa harta problemelor comunitare.',
+          'Civiti folosește locația ta pentru a completa adresa problemei pe care o raportezi.',
         locationAlwaysAndWhenInUsePermission: false,
         locationAlwaysPermission: false,
         locationFullAccuracyPermission: false,
