@@ -74,6 +74,8 @@ type IssueDraftContextValue = {
 
   /** Call when sending starts: even a report that seems to fail can reach the server. */
   markPhotosSent: () => void;
+  /** Call when the server clearly refused the report, so no issue has these photos. */
+  unmarkPhotosSent: () => void;
   /** Deletes the draft with its photos, on the phone and in storage. */
   discard: () => void;
   /** Clears the draft after it was sent. The uploaded photos now belong to the issue. */
@@ -87,6 +89,22 @@ function deleteUpload({ uploadedUrl, isSent }: DraftPhoto): void {
   if (uploadedUrl && !isSent) deleteFromStorage(uploadedUrl);
 }
 
+const getStorageKey = (userId: string) => `${ISSUE_DRAFT_KEY}/${userId}`;
+
+/**
+ * Deletes what the flow keeps on the phone for an account that no longer exists: nobody
+ * can open that draft again. Never rejects, it must not stop the user from signing out.
+ */
+export async function deleteSavedDraft(userId: string): Promise<void> {
+  const storageKey = getStorageKey(userId);
+  try {
+    parseDraft(await AsyncStorage.getItem(storageKey))?.photos.forEach(deleteDraftPhoto);
+    await AsyncStorage.removeItem(storageKey);
+  } catch (err) {
+    console.warn('[new-issue] Deleting the saved draft failed:', err);
+  }
+}
+
 function isSamePhotos(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
@@ -94,7 +112,7 @@ function isSamePhotos(a: string[], b: string[]): boolean {
 export function IssueDraftProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [isLoading, setIsLoading] = useState(true);
-  const storageKey = `${ISSUE_DRAFT_KEY}/${userId}`;
+  const storageKey = getStorageKey(userId);
 
   // The latest draft, for work that finishes after a later change. Always up to date,
   // also before the next render: photos are read right after they are added.
@@ -116,6 +134,9 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   // ─── Saving ───────────────────────────────────────────────────
 
+  // A draft that could not be read may still be there, so nothing empty replaces it.
+  const hasUnreadDraft = useRef(false);
+
   useEffect(() => {
     let isCurrent = true;
     AsyncStorage.getItem(storageKey)
@@ -123,7 +144,10 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         const saved = parseDraft(raw);
         if (isCurrent && saved) dispatch({ type: 'restored', draft: saved });
       })
-      .catch((err: unknown) => console.warn('[new-issue] Loading the draft failed:', err))
+      .catch((err: unknown) => {
+        console.warn('[new-issue] Loading the draft failed:', err);
+        hasUnreadDraft.current = true;
+      })
       .finally(() => {
         if (isCurrent) setIsLoading(false);
       });
@@ -135,6 +159,8 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
   const save = useCallback(
     (value: IssueDraft) => {
       const isEmpty = value.photos.length === 0;
+      if (isEmpty && hasUnreadDraft.current) return;
+      hasUnreadDraft.current = false;
       const saving = isEmpty
         ? AsyncStorage.removeItem(storageKey)
         : AsyncStorage.setItem(storageKey, serializeDraft(value));
@@ -320,9 +346,17 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         editFields: (change) => dispatch({ type: 'fieldEdited', change }),
         suggestAuthorities: (authorities) => dispatch({ type: 'authoritiesSuggested', authorities }),
         editAuthorities: (authorities) => dispatch({ type: 'authoritiesEdited', authorities }),
-        markPhotosSent: () => dispatch({ type: 'photosSent' }),
+        // Saved at once: the app may be closed before the server answers.
+        markPhotosSent: () => {
+          dispatch({ type: 'photosSent' });
+          save(latest.current);
+        },
+        unmarkPhotosSent: () => {
+          dispatch({ type: 'photosRefused' });
+          save(latest.current);
+        },
       }) satisfies Partial<IssueDraftContextValue>,
-    [dispatch],
+    [dispatch, save],
   );
 
   const value = useMemo<IssueDraftContextValue>(

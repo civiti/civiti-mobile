@@ -64,10 +64,13 @@ export type DraftAutofill = {
   problemType: string | null;
   /** The category that belongs to the problem type. The user may have chosen another one. */
   category: IssueCategory | null;
+  filledFields: DraftFieldName[];
   /** Filled in, but worth a second look. */
   unsureFields: DraftFieldName[];
   facesVisible: boolean;
   licensePlatesVisible: boolean;
+  /** The photos that show the faces or number plates. Empty when the AI did not say which. */
+  privatePhotoIds: string[];
   warning: string | null;
 };
 
@@ -91,6 +94,7 @@ export type DraftAction =
   | { type: 'photoRemoved'; id: string }
   | { type: 'photoUploaded'; id: string; url: string }
   | { type: 'photosSent' }
+  | { type: 'photosRefused' }
   | { type: 'placeSet'; place: DraftPlace }
   | { type: 'fieldEdited'; change: Partial<DraftFields> }
   | { type: 'autofilled'; photoIds: string[]; response: AutofillResponse }
@@ -120,19 +124,22 @@ export const EMPTY_DRAFT: IssueDraft = {
   hasEditedAuthorities: false,
 };
 
-const NO_PLACE = {
-  place: null,
+const NO_AUTHORITIES = {
   authorities: [],
   hasEditedAuthorities: false,
 } satisfies Partial<IssueDraft>;
+
+const NO_PLACE = { place: null, ...NO_AUTHORITIES } satisfies Partial<IssueDraft>;
 
 const NOTHING_FOUND: Omit<DraftAutofill, 'photoIds' | 'status'> = {
   isCivicIssue: null,
   problemType: null,
   category: null,
+  filledFields: [],
   unsureFields: [],
   facesVisible: false,
   licensePlatesVisible: false,
+  privatePhotoIds: [],
   warning: null,
 };
 
@@ -145,6 +152,9 @@ function updatePhoto(draft: IssueDraft, id: string, change: Partial<DraftPhoto>)
   };
 }
 
+const getEditedFields = ({ fields, editedFields }: IssueDraft) =>
+  Object.fromEntries(editedFields.map((name) => [name, fields[name]])) as Partial<DraftFields>;
+
 function applyAutofill(
   draft: IssueDraft,
   photoIds: string[],
@@ -154,34 +164,42 @@ function applyAutofill(
     return endAutofill(draft, photoIds, 'failed', response.warning);
   }
 
-  const proposed: DraftFields = {
-    category: response.category,
-    urgency: response.urgency ?? EMPTY_FIELDS.urgency,
-    title: response.title ?? '',
-    description: response.description ?? '',
-    desiredOutcome: response.desiredOutcome ?? '',
-    communityImpact: response.communityImpact ?? '',
+  const { isCivicIssue, confidence, privacy, warning } = response;
+  // Without a public problem the server still sends a kind and an urgency. They mean nothing.
+  const answer =
+    isCivicIssue === false
+      ? { ...response, problemType: null, category: null, urgency: null }
+      : response;
+  const fields: DraftFields = {
+    category: answer.category,
+    urgency: answer.urgency ?? EMPTY_FIELDS.urgency,
+    title: answer.title ?? '',
+    description: answer.description ?? '',
+    desiredOutcome: answer.desiredOutcome ?? '',
+    communityImpact: answer.communityImpact ?? '',
+    ...getEditedFields(draft),
   };
-  const isEdited = (name: DraftFieldName) => draft.editedFields.includes(name);
-  const kept = Object.fromEntries(
-    draft.editedFields.map((name) => [name, draft.fields[name]]),
-  ) as Partial<DraftFields>;
+  const filledFields = FIELD_NAMES.filter(
+    (name) => answer[name] != null && !draft.editedFields.includes(name),
+  );
+  const hasText = fields.title !== '' || fields.description !== '';
 
   return {
     ...draft,
-    fields: { ...proposed, ...kept },
+    fields,
+    ...(!draft.hasEditedAuthorities && NO_AUTHORITIES),
     autofill: {
       photoIds,
-      status: 'done',
-      isCivicIssue: response.isCivicIssue,
-      problemType: response.problemType,
-      category: response.category,
-      unsureFields: FIELD_NAMES.filter(
-        (name) => !isEdited(name) && response[name] != null && response.confidence[name] === 'low',
-      ),
-      facesVisible: response.privacy.facesVisible,
-      licensePlatesVisible: response.privacy.licensePlatesVisible,
-      warning: response.warning,
+      status: hasText || isCivicIssue === false ? 'done' : 'failed',
+      isCivicIssue,
+      problemType: answer.problemType,
+      category: answer.category,
+      filledFields,
+      unsureFields: filledFields.filter((name) => confidence[name] === 'low'),
+      facesVisible: privacy.facesVisible,
+      licensePlatesVisible: privacy.licensePlatesVisible,
+      privatePhotoIds: privacy.photoIndexes.flatMap((index) => photoIds[index] ?? []),
+      warning,
     },
   };
 }
@@ -195,6 +213,30 @@ function endAutofill(
 ): IssueDraft {
   return { ...draft, autofill: { ...(draft.autofill ?? NOTHING_FOUND), photoIds, status, warning } };
 }
+
+/** The place belonged to the removed photo, and those that stay were taken elsewhere. */
+function isPlaceOutdated({ place }: IssueDraft, removed: DraftPhoto, kept: DraftPhoto[]): boolean {
+  if (!place) return false;
+  const isHere = ({ position }: DraftPhoto) =>
+    position && getDistanceMeters(position, place) <= MAX_PHOTO_SPREAD_METERS;
+  return Boolean(isHere(removed)) && kept.every((photo) => photo.position && !isHere(photo));
+}
+
+function removePhoto(draft: IssueDraft, id: string): IssueDraft {
+  const photos = draft.photos.filter((photo) => photo.id !== id);
+  if (photos.length === 0) {
+    // The next photos may show another problem somewhere else.
+    const fields = { ...EMPTY_FIELDS, ...getEditedFields(draft) };
+    return { ...draft, photos, fields, autofill: null, ...NO_PLACE };
+  }
+  const removed = draft.photos.find((photo) => photo.id === id);
+  return { ...draft, photos, ...(removed && isPlaceOutdated(draft, removed, photos) && NO_PLACE) };
+}
+
+const markPhotos = (draft: IssueDraft, isSent: boolean): IssueDraft => ({
+  ...draft,
+  photos: draft.photos.map((photo) => ({ ...photo, isSent })),
+});
 
 const isSamePlace = (a: DraftPlace, b: DraftPlace): boolean =>
   a.address === b.address &&
@@ -211,15 +253,14 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
       return { ...draft, photos: [...draft.photos, action.photo] };
     case 'photoLocated':
       return updatePhoto(draft, action.id, { position: action.position });
-    case 'photoRemoved': {
-      const photos = draft.photos.filter((photo) => photo.id !== action.id);
-      // The next photos may be taken somewhere else.
-      return { ...draft, photos, ...(photos.length === 0 && NO_PLACE) };
-    }
+    case 'photoRemoved':
+      return removePhoto(draft, action.id);
     case 'photoUploaded':
       return updatePhoto(draft, action.id, { uploadedUrl: action.url });
     case 'photosSent':
-      return { ...draft, photos: draft.photos.map((photo) => ({ ...photo, isSent: true })) };
+      return markPhotos(draft, true);
+    case 'photosRefused':
+      return markPhotos(draft, false);
     case 'placeSet': {
       const { place } = draft;
       if (place && isSamePlace(place, action.place)) return draft;
@@ -233,6 +274,8 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
         ...draft,
         fields: { ...draft.fields, ...action.change },
         editedFields: [...new Set([...draft.editedFields, ...names])],
+        // Suggested for the category before. If the new suggestions fail, none is better.
+        ...(names.includes('category') && !draft.hasEditedAuthorities && NO_AUTHORITIES),
         autofill: draft.autofill && {
           ...draft.autofill,
           unsureFields: draft.autofill.unsureFields.filter((name) => !names.includes(name)),
@@ -284,7 +327,7 @@ export function getStartPosition(
 // ─── Saved form ─────────────────────────────────────────────────
 
 /** Raise it when the shape of IssueDraft changes. Older drafts are then dropped. */
-const DRAFT_VERSION = 1;
+const DRAFT_VERSION = 2;
 
 export function serializeDraft(draft: IssueDraft): string {
   return JSON.stringify({ version: DRAFT_VERSION, draft });

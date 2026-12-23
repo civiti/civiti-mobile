@@ -138,6 +138,60 @@ describe('autofill', () => {
   });
 });
 
+describe('photos that show no public problem', () => {
+  const nothing: AutofillResponse = {
+    ...response,
+    isCivicIssue: false,
+    problemType: 'other',
+    category: 'Other',
+    urgency: 'Low',
+    title: null,
+    description: null,
+    desiredOutcome: null,
+    communityImpact: null,
+  };
+
+  it('leave the category to the user and the urgency as it was', () => {
+    const draft = run([{ type: 'autofilled', photoIds: ['a'], response: nothing }]);
+    expect(draft.fields).toEqual(EMPTY_DRAFT.fields);
+    expect(draft.autofill).toMatchObject({
+      status: 'done',
+      isCivicIssue: false,
+      problemType: null,
+      category: null,
+      filledFields: [],
+      unsureFields: [],
+    });
+  });
+});
+
+describe('what the AI filled in', () => {
+  it('does not count what the user had written', () => {
+    const { autofill } = run([{ type: 'fieldEdited', change: { title: 'Titlul meu' } }, autofilled]);
+    expect(autofill?.filledFields).toEqual(['category', 'urgency', 'description', 'desiredOutcome']);
+  });
+
+  it('counts as nothing without a title and a description, so it can be tried again', () => {
+    const vague = { ...response, title: null, description: null };
+    const read: DraftAction = { type: 'autofilled', photoIds: ['a'], response: vague };
+    expect(run([read]).autofill).toMatchObject({ status: 'failed', licensePlatesVisible: true });
+    expect(run([read]).fields.category).toBe('Transportation');
+
+    const written = run([{ type: 'fieldEdited', change: { title: 'Titlul meu' } }, read]);
+    expect(written.autofill?.status).toBe('done');
+  });
+
+  it('remembers which photos show people or number plates, also after a later run', () => {
+    const privacy = { facesVisible: true, licensePlatesVisible: false, photoIndexes: [1, 7] };
+    const draft = run([
+      { type: 'autofilled', photoIds: ['a', 'b'], response: { ...response, privacy } },
+      { type: 'autofillFailed', photoIds: ['c', 'a', 'b'], warning: 'Scrie tu.' },
+    ]);
+    // There was no eighth photo.
+    expect(draft.autofill?.privatePhotoIds).toEqual(['b']);
+  });
+});
+
 describe('authorities', () => {
   const place = { latitude: 44.4, longitude: 26.1, address: 'Strada A 1', district: 'Sector 4' };
   const cityHall = { authorityId: '1', name: 'Primăria Sector 4', email: 'a@ps4.ro' };
@@ -161,6 +215,30 @@ describe('authorities', () => {
     expect(edited.authorities).toEqual([]);
   });
 
+  it('of another category are not kept, so a report can not go out with them', () => {
+    const suggested = run([
+      autofilled,
+      { type: 'placeSet', place },
+      { type: 'authoritiesSuggested', authorities: [cityHall] },
+    ]);
+    const chosen = run([{ type: 'fieldEdited', change: { category: 'Safety' } }], suggested);
+    expect(chosen.authorities).toEqual([]);
+    const readAgain = run([{ ...autofilled, photoIds: ['a', 'b'] }], suggested);
+    expect(readAgain.authorities).toEqual([]);
+
+    const retitled = run([{ type: 'fieldEdited', change: { title: 'Alt titlu' } }], suggested);
+    expect(retitled.authorities).toEqual([cityHall]);
+  });
+
+  it('that the user chose stay with another category', () => {
+    const draft = run([
+      { type: 'authoritiesEdited', authorities: [police] },
+      { type: 'fieldEdited', change: { category: 'Safety' } },
+      autofilled,
+    ]);
+    expect(draft.authorities).toEqual([police]);
+  });
+
   it('stay when the pin moves within the sector and go when it leaves it', () => {
     const chosen = run([
       { type: 'placeSet', place },
@@ -174,21 +252,66 @@ describe('authorities', () => {
     expect(moved).toMatchObject({ authorities: [], hasEditedAuthorities: false });
   });
 
-  it('go with the place when the last photo does, but the text stays', () => {
+  it('go with the last photo, like the place and the text of the AI, but not the text of the user', () => {
     const chosen = run([
       { type: 'photoAdded', photo: photo('a') },
       { type: 'photoAdded', photo: photo('b') },
+      autofilled,
       { type: 'fieldEdited', change: { title: 'Titlul meu' } },
       { type: 'placeSet', place },
       { type: 'authoritiesEdited', authorities: [cityHall] },
     ]);
     const one = run([{ type: 'photoRemoved', id: 'a' }], chosen);
     expect(one).toMatchObject({ place, authorities: [cityHall] });
+    expect(one.fields.description).toBe('Mai multe mașini ocupă trotuarul.');
 
     const none = run([{ type: 'photoRemoved', id: 'b' }], one);
     expect(none).toMatchObject({ place: null, authorities: [], hasEditedAuthorities: false });
-    expect(none.fields.title).toBe('Titlul meu');
+    expect(none.fields).toEqual({ ...EMPTY_DRAFT.fields, title: 'Titlul meu' });
+    expect(none.autofill).toBeNull();
   });
+});
+
+describe('the place of a photo that is deleted', () => {
+  const at = (latitude: number): DraftPosition => ({ latitude, longitude: 26.1, accuracy: 5 });
+  const place = { latitude: 44.43, longitude: 26.1, address: 'Strada A 1', district: 'Sector 1' };
+  const cityHall = { authorityId: '1', name: 'Primăria Sector 1', email: 'a@ps1.ro' };
+  const afterDeleting = (old: DraftPosition | null, ...others: (DraftPosition | null)[]) =>
+    run([
+      { type: 'photoAdded', photo: photo('old', old) },
+      { type: 'placeSet', place },
+      { type: 'authoritiesEdited', authorities: [cityHall] },
+      ...others.map((position, i): DraftAction => ({
+        type: 'photoAdded',
+        photo: photo(`new-${i}`, position),
+      })),
+      { type: 'photoRemoved', id: 'old' },
+    ]);
+
+  it('goes too when the photos that stay were taken elsewhere', () => {
+    expect(afterDeleting(at(44.4301), at(44.41))).toMatchObject({
+      place: null,
+      authorities: [],
+      hasEditedAuthorities: false,
+    });
+  });
+
+  it('stays while a remaining photo may belong to it', () => {
+    expect(afterDeleting(at(44.43), at(44.41), at(44.4305)).place).toEqual(place);
+    expect(afterDeleting(at(44.43), at(44.41), null).place).toEqual(place);
+  });
+
+  it('stays when it was chosen far from all photos', () => {
+    expect(afterDeleting(at(44.41), at(44.4101)).place).toEqual(place);
+    expect(afterDeleting(null, at(44.41)).place).toEqual(place);
+  });
+});
+
+it('gives up a sent photo again when the server refused the report', () => {
+  const added = run([{ type: 'photoAdded', photo: photo('a') }]);
+  const sent = run([{ type: 'photosSent' }], added);
+  expect(sent.photos[0].isSent).toBe(true);
+  expect(run([{ type: 'photosRefused' }], sent).photos[0].isSent).toBe(false);
 });
 
 it('takes a place that was confirmed again, on a map that only settled, as no change', () => {
@@ -226,7 +349,7 @@ describe('the saved draft', () => {
     expect(parseDraft(serializeDraft(draft))).toEqual(draft);
   });
 
-  it.each([null, '', '{', 'null', '{"version":0,"draft":{"photos":[]}}', '{"version":1}'])(
+  it.each([null, '', '{', 'null', '{"version":1,"draft":{"photos":[]}}', '{"version":1}'])(
     'is ignored when it cannot be used: %s',
     (raw) => expect(parseDraft(raw)).toBeNull(),
   );

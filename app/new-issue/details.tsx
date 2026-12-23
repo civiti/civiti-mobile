@@ -10,6 +10,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
+import { useAnnouncement } from '@/hooks/use-announcement';
 import { useCreateIssue } from '@/hooks/use-create-issue';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -20,6 +21,12 @@ import { buildCreateRequest, getDraftGaps } from '@/utils/build-create-request';
 import { getErrorMessage } from '@/utils/error-message';
 
 const text = Localization.newIssue;
+
+const UNSURE_FAILURE = { message: text.sendUnsure, isUnsure: true };
+
+/** The server answered that it did not take the report. After a timeout it may have. */
+const isRefusal = (error: Error) =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
 
 export default function DetailsScreen() {
   const { draft, isLoading } = useIssueDraft();
@@ -48,6 +55,7 @@ function DetailsForm() {
     getUploadState,
     retryUpload,
     markPhotosSent,
+    unmarkPhotosSent,
     finish,
   } = useIssueDraft();
   const suggestions = useFollowSuggestions(draft, suggestAuthorities);
@@ -72,8 +80,19 @@ function DetailsForm() {
   const allowRemove = usePreventRemove(isSending);
   // The user is done, so it goes out as soon as nothing is loading anymore.
   const [isSendRequested, setIsSendRequested] = useState(false);
+  // Who asks for a new text wants to read it first.
+  if (isSendRequested && isAutofilling) setIsSendRequested(false);
   const isWaitingForPhotos = isSendRequested && isUploading;
-  const [failure, setFailure] = useState<{ message: string; isUnsure: boolean } | null>(null);
+
+  const mayHaveArrived = draft.photos.some((photo) => photo.isSent);
+  // Also after the app was closed while it was being sent.
+  const [failure, setFailure] = useState<{ message: string; isUnsure: boolean } | null>(
+    mayHaveArrived ? UNSURE_FAILURE : null,
+  );
+  useAnnouncement(failure && failure.message);
+  useAnnouncement(hasFailedUpload ? text.uploadFailed : null);
+  useAnnouncement(isWaitingForPhotos ? text.sendAfterUpload : null);
+
   const request = suggestions.isChoosing ? null : buildCreateRequest(draft);
   const canSend = request != null;
 
@@ -92,16 +111,18 @@ function DetailsForm() {
       },
       onError: (error) => {
         setIsSendRequested(false);
+        // This says nothing about an earlier try that may have arrived.
+        if (isRefusal(error) && !mayHaveArrived) unmarkPhotosSent();
         if (error instanceof AuthError || (error instanceof ApiError && error.status === 401)) {
           allowRemove();
           router.replace({ pathname: '/login', params: { next: 'new-issue' } });
           return;
         }
-        const isUnsure = error instanceof NetworkError;
-        setFailure({
-          message: isUnsure ? text.sendUnsure : getErrorMessage(error, text.sendFailed),
-          isUnsure,
-        });
+        setFailure(
+          error instanceof NetworkError
+            ? UNSURE_FAILURE
+            : { message: getErrorMessage(error, text.sendFailed), isUnsure: false },
+        );
       },
     });
   });
@@ -138,7 +159,7 @@ function DetailsForm() {
   };
   const openAuthorities = () => {
     setIsSendRequested(false);
-    router.push('/new-issue/authorities');
+    router.navigate('/new-issue/authorities');
   };
   const retrySuggestions = () => {
     setIsSendRequested(false);
@@ -208,7 +229,7 @@ function DetailsForm() {
       }
       button={
         <Button
-          title={isUploading ? text.uploadingPhotos : text.send}
+          title={isWaitingForPhotos ? text.uploadingPhotos : text.send}
           onPress={send}
           disabled={isWaitingForPhotos}
           isLoading={isSending || (isSendRequested && !isUploading && suggestions.isChoosing)}

@@ -7,7 +7,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { BrandColors, Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import type { DraftAutofill } from '@/store/issue-draft';
+import type { IssueDraft } from '@/store/issue-draft';
 import { useIssueDraft } from '@/store/issue-draft-context';
 import { getDraftPhotoUri } from '@/utils/draft-photos';
 
@@ -18,20 +18,26 @@ const PLATE_PROBLEMS = ['illegalParking', 'abandonedVehicle'];
 const text = Localization.newIssue;
 
 /** What others will be able to see in the photos, at most one sentence of warning. */
-function getPrivacyNote(autofill: DraftAutofill | null): string | null {
+function getPrivacyNote({ photos, autofill }: IssueDraft): string | null {
   if (!autofill) return null;
-  const { facesVisible, licensePlatesVisible, problemType } = autofill;
-  const hasPlates = licensePlatesVisible && !PLATE_PROBLEMS.includes(problemType ?? '');
-  if (facesVisible && hasPlates) return text.facesAndPlatesVisible;
-  if (facesVisible) return text.facesVisible;
-  return hasPlates ? text.platesVisible : null;
+  const { facesVisible, licensePlatesVisible, privatePhotoIds, problemType } = autofill;
+  const numbers = photos.flatMap(({ id }, index) => (privatePhotoIds.includes(id) ? index + 1 : []));
+  // The user deleted all the photos it was about.
+  if (numbers.length === 0 && privatePhotoIds.length > 0) return null;
+
+  const inPhotos = text.inPhotos(numbers);
+  // The AI does not say which photo shows what, so both are named together.
+  if (facesVisible && licensePlatesVisible) return text.facesAndPlatesVisible(inPhotos);
+  if (facesVisible) return text.facesVisible(inPhotos);
+  const arePlatesWanted = PLATE_PROBLEMS.includes(problemType ?? '');
+  return licensePlatesVisible && !arePlatesWanted ? text.platesVisible(inPhotos) : null;
 }
 
 /** The photos with their upload state. A tap changes them, or uploads a failed one again. */
 export function DetailsPhotos({ onChange }: { onChange: () => void }) {
   const scheme = useColorScheme() ?? 'light';
   const { draft, isAutofilling, getUploadState, retryUpload } = useIssueDraft();
-  const privacyNote = isAutofilling ? null : getPrivacyNote(draft.autofill);
+  const privacyNote = isAutofilling ? null : getPrivacyNote(draft);
 
   return (
     <View style={styles.container}>

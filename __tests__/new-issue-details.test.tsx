@@ -3,7 +3,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { useEffect } from 'react';
-import { Alert, type AlertButton, ScrollView, Text, TextInput } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  type AlertButton,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+} from 'react-native';
 
 import NewIssueLayout from '@/app/new-issue/_layout';
 import AuthoritiesScreen from '@/app/new-issue/authorities';
@@ -51,6 +59,7 @@ jest.mock('@/components/loading-skeleton', () => ({ SkeletonBlock: () => null })
 const text = Localization.newIssue;
 const KEY = '@civiti/issue_draft/ana';
 const alert = jest.spyOn(Alert, 'alert');
+const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 
 const photo = (id: string, uploadedUrl: string | null = `https://x/${id}.jpg`) => ({
   id,
@@ -70,9 +79,11 @@ const readBefore: DraftAutofill = {
   isCivicIssue: true,
   problemType: 'pothole',
   category: 'Infrastructure',
+  filledFields: ['category', 'title', 'description'],
   unsureFields: [],
   facesVisible: false,
   licensePlatesVisible: false,
+  privatePhotoIds: [],
   warning: null,
 };
 /** Nothing left to do but press send. */
@@ -200,6 +211,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await setAiConsent('ana', true);
   alert.mockImplementation(() => undefined);
+  announce.mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.mocked(createIssue).mockResolvedValue({ id: 'new', status: 'Submitted', createdAt: '' });
   jest.mocked(uploadToStorage).mockImplementation(async (uri) => uri.replace('file://', 'https://x/'));
@@ -276,8 +288,9 @@ describe('sending', () => {
     jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
     await open({ ...finished, photos: [photo('a', null)] });
     await screen.findByText('Primăria S4');
-    await fireEvent.press(screen.getByRole('button', { name: text.uploadingPhotos }));
+    await send();
     expect(screen.getByText(text.sendAfterUpload)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: text.uploadingPhotos })).toBeDisabled();
     expect(createIssue).not.toHaveBeenCalled();
 
     await act(async () => upload.resolve('https://x/late.jpg'));
@@ -292,7 +305,7 @@ describe('sending', () => {
     jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
     await open({ ...finished, photos: [photo('a', null)] });
     await screen.findByText('Primăria S4');
-    await fireEvent.press(screen.getByRole('button', { name: text.uploadingPhotos }));
+    await send();
     await type(text.titleLabel, 'Groapă și');
     await act(async () => upload.resolve('https://x/late.jpg'));
 
@@ -305,7 +318,7 @@ describe('sending', () => {
     jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
     await open({ ...finished, photos: [photo('a', null)] });
     await screen.findByText('Primăria S4');
-    await fireEvent.press(screen.getByRole('button', { name: text.uploadingPhotos }));
+    await send();
     await fireEvent.press(getAuthorities());
     await act(async () => upload.resolve('https://x/late.jpg'));
     await act(async () => jest.advanceTimersByTime(1000));
@@ -322,12 +335,49 @@ describe('sending', () => {
     await open({ ...finished, photos: [photo('a', null)], autofill: null });
     await screen.findByText('Primăria S4');
     await screen.findByText(text.autofilling);
-    await fireEvent.press(screen.getByRole('button', { name: text.uploadingPhotos }));
+    await send();
     await act(async () => answer.resolve(response));
     await act(async () => upload.resolve('https://x/late.jpg'));
 
     await waitFor(() => expect(createIssue).toHaveBeenCalledTimes(1));
     expect(jest.mocked(createIssue).mock.calls[0][0].title).toBe('Groapă în carosabil');
+  });
+
+  it('does not send while the AI reads the photos again, nor what it just wrote', async () => {
+    const upload = later<string>();
+    const answer = later<AutofillResponse>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    jest.mocked(autofillFromPhotos).mockReturnValue(answer.promise);
+    await open({
+      ...finished,
+      photos: [photo('a', null)],
+      autofill: { ...readBefore, status: 'stopped' },
+    });
+    await screen.findByText('Primăria S4');
+    await send();
+    await fireEvent.press(screen.getByRole('button', { name: text.autofill }));
+    await screen.findByText(text.autofilling);
+    await act(async () => upload.resolve('https://x/late.jpg'));
+    expect(createIssue).not.toHaveBeenCalled();
+
+    await act(async () => answer.resolve(response));
+    await screen.findByDisplayValue('Mașini pe trotuar');
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(createIssue).not.toHaveBeenCalled();
+  });
+
+  it('gives the button back when a photo does not upload after all', async () => {
+    const upload = later<string>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    await open({ ...finished, photos: [photo('a', null)] });
+    await screen.findByText('Primăria S4');
+    await send();
+    await act(async () => upload.reject(new Error('timeout')));
+
+    await screen.findByText(text.uploadFailed);
+    expect(screen.getByRole('button', { name: text.send })).toBeEnabled();
+    expect(screen.queryByText(text.sendAfterUpload)).toBeNull();
+    expect(createIssue).not.toHaveBeenCalled();
   });
 
   it('says when a photo did not upload, and tries again', async () => {
@@ -370,6 +420,52 @@ describe('sending', () => {
     expect(parseDraft(await AsyncStorage.getItem(KEY))?.fields.title).toBe('Groapă în carosabil');
   });
 
+  it('still says that a report may have arrived after the app was closed', async () => {
+    const answer = later<never>();
+    jest.mocked(createIssue).mockReturnValue(answer.promise);
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    await send();
+    // Already saved: the system may close the app at any moment.
+    const saved = parseDraft(await AsyncStorage.getItem(KEY));
+    expect(saved?.photos[0].isSent).toBe(true);
+    await act(async () => answer.reject(new NetworkError()));
+    await rendered.unmount();
+
+    await open(saved!);
+    expect(await screen.findByText(text.sendUnsure)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: text.viewMyIssues })).toBeOnTheScreen();
+  });
+
+  const wasMarked = async () => {
+    await act(async () => jest.advanceTimersByTime(1000));
+    return parseDraft(await AsyncStorage.getItem(KEY))?.photos[0].isSent;
+  };
+
+  it.each([
+    ['refused it', new ApiError(400, 'invalid'), false],
+    ['asked for less', new ApiError(429, 'slow'), false],
+    ['waited too long', new ApiError(408, 'timeout'), true],
+    ['broke down', new ApiError(500, 'boom'), true],
+    ['was not reached', new NetworkError(), true],
+  ])('knows whether a report may exist after the server %s', async (_, error, mayExist) => {
+    jest.mocked(createIssue).mockRejectedValue(error);
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    await send();
+    await waitFor(() => expect(createIssue).toHaveBeenCalled());
+    expect(await wasMarked()).toBe(mayExist);
+  });
+
+  it('does not forget an earlier try that may have arrived when the next one is refused', async () => {
+    jest.mocked(createIssue).mockRejectedValue(new ApiError(429, 'slow'));
+    await open({ ...finished, photos: [{ ...photo('a'), isSent: true }] });
+    await screen.findByText('Primăria S4');
+    await send();
+    await screen.findByText(Localization.errors.tooManyRequests);
+    expect(await wasMarked()).toBe(true);
+  });
+
   it.each([
     ['the server', new ApiError(401, '')],
     ['the app', new AuthError()],
@@ -383,6 +479,63 @@ describe('sending', () => {
 
     await waitFor(() => expect(screen).toHavePathnameWithParams('/login?next=new-issue'));
     expect(parseDraft(await AsyncStorage.getItem(KEY))?.photos).toHaveLength(1);
+  });
+});
+
+describe('a screen reader', () => {
+  const notes = () => announce.mock.calls.map(([note]) => note);
+
+  it('hears on an iPhone why the report was not sent, each time', async () => {
+    jest.mocked(createIssue).mockRejectedValue(new ApiError(500, 'boom'));
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    expect(notes()).toEqual([]);
+    await send();
+    await screen.findByText(text.sendFailed);
+    expect(notes()).toEqual([text.sendFailed]);
+    await send();
+    await screen.findByText(text.sendFailed);
+    await waitFor(() => expect(notes()).toEqual([text.sendFailed, text.sendFailed]));
+  });
+
+  it('hears that the photos are awaited, and that one failed', async () => {
+    const upload = later<string>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    await open({ ...finished, photos: [photo('a', null)] });
+    await screen.findByText('Primăria S4');
+    await send();
+    expect(notes()).toEqual([text.sendAfterUpload]);
+    await act(async () => upload.reject(new Error('offline')));
+    await screen.findByText(text.uploadFailed);
+    expect(notes()).toEqual([text.sendAfterUpload, text.uploadFailed]);
+  });
+
+  it('hears how the AI ended, but not what it did before the screen opened', async () => {
+    const answer = later<AutofillResponse>();
+    jest.mocked(autofillFromPhotos).mockReturnValue(answer.promise);
+    await open({ ...EMPTY_DRAFT, photos: [photo('a')], place });
+    await screen.findByText(text.autofilling);
+    expect(notes()).toEqual([]);
+    await act(async () => answer.resolve(response));
+    expect(notes()).toEqual([text.autofilledWithDetails]);
+    await rendered.unmount();
+
+    announce.mockClear();
+    await open(finished);
+    await screen.findByText(text.autofilled);
+    expect(notes()).toEqual([]);
+  });
+
+  it('hears it once on Android, from the text itself', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    jest.mocked(createIssue).mockRejectedValue(new ApiError(500, 'boom'));
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    await send();
+    const message = await screen.findByText(text.sendFailed);
+    expect(message.props.accessibilityLiveRegion).toBe('assertive');
+    expect(notes()).toEqual([]);
+    platform.restore();
   });
 });
 
@@ -498,7 +651,7 @@ describe('autofill', () => {
 
     expect(screen.getByDisplayValue('Titlul meu')).toBeOnTheScreen();
     expect(screen.getByDisplayValue('Trotuarul este blocat de mașini.')).toBeOnTheScreen();
-    expect(screen.getByText(text.autofilled)).toBeOnTheScreen();
+    expect(screen.getByText(text.autofilledWithDetails)).toBeOnTheScreen();
   });
 
   it('leaves the form to someone who would rather write', async () => {
@@ -546,26 +699,95 @@ describe('autofill', () => {
     expect(await screen.findByDisplayValue('Mașini pe trotuar')).toBeOnTheScreen();
   });
 
-  it('asks about photos that show no public problem, without stopping anyone', async () => {
-    await open({ ...finished, autofill: { ...readBefore, isCivicIssue: false } });
+  it.each([
+    ['nothing in the closed part', { urgency: null }, text.autofilled],
+    ['the urgency', { urgency: 'Medium' }, text.autofilledWithDetails],
+    ['who is affected', { urgency: null, communityImpact: 'Elevii.' }, text.autofilledWithDetails],
+  ] as const)('says where to look when it filled in %s', async (_, filled, note) => {
+    jest.mocked(autofillFromPhotos).mockResolvedValue({ ...response, ...filled });
+    await open(unread);
+    expect(await screen.findByText(note)).toBeOnTheScreen();
+  });
+
+  it('does not claim to have written an empty report, and can be tried again', async () => {
+    jest
+      .mocked(autofillFromPhotos)
+      .mockResolvedValueOnce({ ...response, title: null, description: null });
+    await open(unread);
+    await screen.findByText(text.autofillFailed);
+    await fireEvent.press(screen.getByRole('button', { name: text.autofill }));
+    expect(await screen.findByDisplayValue('Mașini pe trotuar')).toBeOnTheScreen();
+  });
+
+  it('asks about photos that show no public problem, and leaves the choices to the user', async () => {
+    jest.mocked(autofillFromPhotos).mockResolvedValue({
+      ...response,
+      isCivicIssue: false,
+      problemType: 'other',
+      category: 'Other',
+      urgency: 'Low',
+      title: null,
+      description: null,
+    });
+    await open(unread);
     expect(await screen.findByText(text.notCivic)).toBeOnTheScreen();
+    await type(text.titleLabel, 'Felinar stins');
+    await type(text.descriptionLabel, 'Strada e în beznă noaptea.');
+    await send();
+    expect(screen.getByText(text.missingCategory)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('radio', { name: Localization.category.Infrastructure }));
     await screen.findByText('Primăria S4');
     await send();
     await waitFor(() => expect(createIssue).toHaveBeenCalled());
+    expect(jest.mocked(createIssue).mock.calls[0][0]).toMatchObject({
+      category: 'Infrastructure',
+      urgency: 'Medium',
+    });
   });
+
+  const warnings = [text.facesVisible, text.platesVisible, text.facesAndPlatesVisible];
+  const shownWarnings = (inPhotos: string) =>
+    warnings.map((warn) => warn(inPhotos)).filter((note) => screen.queryByText(note));
 
   it.each([
     ['pothole', { facesVisible: true }, text.facesVisible],
     ['pothole', { licensePlatesVisible: true }, text.platesVisible],
     ['pothole', { facesVisible: true, licensePlatesVisible: true }, text.facesAndPlatesVisible],
-    ['illegalParking', { facesVisible: true, licensePlatesVisible: true }, text.facesVisible],
+    ['illegalParking', { facesVisible: true }, text.facesVisible],
     ['illegalParking', { licensePlatesVisible: true }, null],
     ['abandonedVehicle', { licensePlatesVisible: true }, null],
   ])('warns once about who can be recognised: %s %p', async (problemType, visible, expected) => {
     await open({ ...finished, autofill: { ...readBefore, problemType, ...visible } });
     await screen.findByText('Primăria S4');
-    const all = [text.facesVisible, text.platesVisible, text.facesAndPlatesVisible];
-    expect(all.filter((note) => screen.queryByText(note))).toEqual(expected ? [expected] : []);
+    expect(shownWarnings('În fotografii')).toEqual(expected ? [expected('În fotografii')] : []);
+  });
+
+  it.each([
+    ['one photo', ['b'], 'În fotografia 2'],
+    ['more photos', ['c', 'a', 'd'], 'În fotografiile 1, 3 și 4'],
+    ['photos of which one is deleted', ['gone', 'd'], 'În fotografia 4'],
+  ])('names %s by their place in the strip', async (_, privatePhotoIds, inPhotos) => {
+    const photos = ['a', 'b', 'c', 'd'].map((id) => photo(id));
+    const autofill = {
+      ...readBefore,
+      photoIds: photos.map(({ id }) => id),
+      facesVisible: true,
+      licensePlatesVisible: true,
+      // The list does not say which of them show plates, which are the evidence here.
+      problemType: 'illegalParking',
+      privatePhotoIds,
+    };
+    await open({ ...finished, photos, autofill });
+    await screen.findByText('Primăria S4');
+    expect(shownWarnings(inPhotos)).toEqual([text.facesAndPlatesVisible(inPhotos)]);
+  });
+
+  it('warns no more when the photos it was about are deleted', async () => {
+    const autofill = { ...readBefore, facesVisible: true, privatePhotoIds: ['gone'] };
+    await open({ ...finished, autofill });
+    await screen.findByText('Primăria S4');
+    expect(screen.queryByText(/pot fi recunoscute/)).toBeNull();
   });
 });
 
@@ -603,6 +825,22 @@ describe('authorities', () => {
     expect(jest.mocked(createIssue).mock.calls[0][0].authorities).toEqual([
       { authorityId: 'id-Poliția', customName: null, customEmail: null },
     ]);
+  });
+
+  it('of an earlier category are not used when the new ones can not be loaded', async () => {
+    const answer = later<never>();
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    jest.mocked(getSuggestedAuthorities).mockReturnValue(answer.promise);
+    await fireEvent.press(screen.getByRole('radio', { name: Localization.category.Safety }));
+    await send();
+    await act(async () => answer.reject(new NetworkError()));
+
+    expect(await screen.findByText(text.authoritiesFailed)).toBeOnTheScreen();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(createIssue).not.toHaveBeenCalled();
+    await send();
+    expect(createIssue).not.toHaveBeenCalled();
   });
 
   it('can be loaded again after a failure', async () => {

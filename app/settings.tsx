@@ -20,6 +20,7 @@ import { canConfirmWithApple, requestAppleAuthorizationCode } from '@/services/a
 import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
+import { deleteSavedDraft } from '@/store/issue-draft-context';
 import { ensureAiConsent, getAiConsent, setAiConsent } from '@/utils/ai-consent';
 import { getErrorMessage } from '@/utils/error-message';
 
@@ -134,7 +135,7 @@ export default function SettingsScreen() {
       if (!isDeleted) return;
       // The server removed this account's push tokens and its login, so only
       // this phone's own data is left to clear.
-      clearStoredPushToken()
+      Promise.all([clearStoredPushToken(), userId && deleteSavedDraft(userId)])
         .then(() => signOut({ scope: 'local' }))
         .then(({ error }) => {
           if (error) {

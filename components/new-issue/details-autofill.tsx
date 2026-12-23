@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { EXTRA_FIELDS } from '@/components/issue-fields';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
+import { useAnnouncement } from '@/hooks/use-announcement';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import type { DraftAutofill } from '@/store/issue-draft';
 import { useIssueDraft } from '@/store/issue-draft-context';
@@ -14,9 +16,15 @@ const text = Localization.newIssue;
 
 function getNote(autofill: DraftAutofill | null): string | null {
   if (!autofill) return null;
-  if (autofill.isCivicIssue === false) return text.notCivic;
-  if (autofill.status === 'stopped') return null;
-  return autofill.warning ?? (autofill.status === 'failed' ? text.autofillFailed : text.autofilled);
+  const { isCivicIssue, status, warning, filledFields } = autofill;
+  if (isCivicIssue === false) return text.notCivic;
+  if (status === 'stopped') return null;
+  if (warning) return warning;
+  if (status === 'failed') return text.autofillFailed;
+  // The user had written everything already.
+  if (filledFields.length === 0) return null;
+  const hasFilledExtra = EXTRA_FIELDS.some((name) => filledFields.includes(name));
+  return hasFilledExtra ? text.autofilledWithDetails : text.autofilled;
 }
 
 /** Has the AI fill in the report when the screen opens, and says how it went. */
@@ -30,6 +38,12 @@ export function DetailsAutofill() {
   useEffect(() => {
     void autofill().then(() => setHasTried(true));
   }, [autofill]);
+
+  const note = getNote(draft.autofill);
+  // The note of an earlier visit is no news.
+  const [hasRun, setHasRun] = useState(false);
+  if (isAutofilling && !hasRun) setHasRun(true);
+  useAnnouncement(hasRun && !isAutofilling ? note : null);
 
   if (isAutofilling) {
     return (
@@ -49,7 +63,6 @@ export function DetailsAutofill() {
     );
   }
 
-  const note = getNote(draft.autofill);
   const canFill = hasTried && draft.autofill?.status !== 'done';
   if (!note && !canFill) return null;
 

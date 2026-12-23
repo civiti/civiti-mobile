@@ -424,6 +424,7 @@ export const Localization = {
     useAddressAtPin: 'Folosește adresa de la pin',
     unknownAddress: 'Nu știm adresa acestui loc. Apasă aici și scrie-o.',
     addressFailed: 'Adresa nu a putut fi găsită. Verifică conexiunea la internet.',
+    chooseDistrict: 'Sau alege tu sectorul.',
     confirmPlace: 'Confirmă locul',
 
     // Details
@@ -431,17 +432,26 @@ export const Localization = {
     autofilling: 'Completăm din fotografii...',
     writeMyself: 'Scriu eu',
     autofilled: 'Completat de AI din fotografiile tale. Verifică și modifică ce vrei.',
+    autofilledWithDetails:
+      'Completat de AI din fotografiile tale, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
     autofill: 'Completează din fotografii',
     autofillFailed: 'Nu am putut completa automat. Scrie tu câteva cuvinte.',
-    autofillLimit: 'Ai folosit completarea automată de prea multe ori. Poți continua singur.',
+    autofillLimit: 'Ai folosit completarea automată de prea multe ori. Poți scrie tu mai departe.',
     checkField: 'Verifică',
     notCivic:
       'Fotografiile nu par să arate o problemă din spațiul public. Dacă ne înșelăm, scrie tu despre ce este vorba.',
-    facesVisible:
-      'În fotografii par să fie persoane care pot fi recunoscute. Fotografiile vor fi publice.',
-    platesVisible: 'În fotografii se vede un număr de înmatriculare. Fotografiile vor fi publice.',
-    facesAndPlatesVisible:
-      'În fotografii par să fie persoane și numere de înmatriculare care pot fi recunoscute. Fotografiile vor fi publice.',
+    // The start of the next three. Without numbers, it is not known which photos.
+    inPhotos: (numbers: number[]) => {
+      if (numbers.length === 0) return 'În fotografii';
+      if (numbers.length === 1) return `În fotografia ${numbers[0]}`;
+      return `În fotografiile ${numbers.slice(0, -1).join(', ')} și ${numbers.at(-1)}`;
+    },
+    facesVisible: (inPhotos: string) =>
+      `${inPhotos} par să fie persoane care pot fi recunoscute. Fotografiile vor fi publice.`,
+    platesVisible: (inPhotos: string) =>
+      `${inPhotos} se văd numere de înmatriculare. Fotografiile vor fi publice.`,
+    facesAndPlatesVisible: (inPhotos: string) =>
+      `${inPhotos} par să fie persoane și numere de înmatriculare care pot fi recunoscute. Fotografiile vor fi publice.`,
     photosLabel: 'Fotografii',
     changePhotos: 'Modifică fotografiile',
     categoryLabel: 'Categorie',
@@ -451,7 +461,7 @@ export const Localization = {
     descriptionPlaceholder: 'Spune pe scurt ce se întâmplă',
     placeLabel: 'Loc',
     changePlace: 'Schimbă locul',
-    authoritiesLabel: 'Trimitem către',
+    authoritiesLabel: 'Autorități responsabile',
     changeAuthorities: 'Schimbă autoritățile',
     noAuthorities: 'Nicio autoritate aleasă',
     authoritiesFailed: 'Nu am putut încărca autoritățile.',
@@ -482,7 +492,8 @@ export const Localization = {
     // Sending
     send: 'Trimite',
     uploadingPhotos: 'Se încarcă fotografiile...',
-    sendAfterUpload: 'Sesizarea pleacă singură după ce se încarcă fotografiile.',
+    sendAfterUpload:
+      'Rămâi pe acest ecran. Problema pleacă imediat ce se încarcă fotografiile.',
     uploadFailed: 'Unele fotografii nu s-au încărcat.',
     retryPhoto: (n: number) => `Încarcă din nou fotografia ${n}`,
     missingPhoto: 'Adaugă cel puțin o fotografie.',
@@ -494,11 +505,12 @@ export const Localization = {
     sendFailed: 'Trimiterea a eșuat. Încearcă din nou.',
     // The connection dropped, so the report may have arrived all the same.
     sendUnsure:
-      'Conexiunea s-a întrerupt și nu știm dacă sesizarea a ajuns. Verifică în „Ale mele” înainte să o trimiți din nou.',
+      'Conexiunea s-a întrerupt și nu știm dacă problema a ajuns. Verifică în „Ale mele” înainte să o trimiți din nou.',
 
     // Sent
-    sentTitle: 'Sesizarea a fost trimisă!',
-    sentMessage: 'Un administrator o verifică înainte să apară public. Te anunțăm când este gata.',
+    sentTitle: 'Problema a fost trimisă la verificare!',
+    sentMessage:
+      'Un administrator o verifică înainte să apară public. Te anunțăm când apare, ca să poți trimite emailul către autorități.',
     viewMyIssues: 'Vezi problemele mele',
   },
 
@@ -637,7 +649,7 @@ export const Localization = {
   aiConsent: {
     title: 'Completăm noi sesizarea?',
     message:
-      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune titlul și descrierea. Nu trimitem adresa sau numele tău.\n\nPoți scrie sesizarea și singur. Îți poți schimba alegerea din Setări.',
+      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune titlul, descrierea, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Nu trimitem adresa sau numele tău.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },

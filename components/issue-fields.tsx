@@ -23,7 +23,8 @@ import { hexToRgba } from '@/utils/colors';
 /** From this part of the limit on, the counter is worth its place. */
 const COUNTER_START = 0.9;
 
-const EXTRA_FIELDS: DraftFieldName[] = ['urgency', 'desiredOutcome', 'communityImpact'];
+/** In the part that is closed at first. */
+export const EXTRA_FIELDS: DraftFieldName[] = ['urgency', 'desiredOutcome', 'communityImpact'];
 
 const text = Localization.newIssue;
 
