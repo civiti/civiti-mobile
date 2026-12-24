@@ -90,6 +90,13 @@ export async function uploadToStorage(
     throw new Error('Compressed image file is empty');
   }
 
+  const send = () =>
+    supabase.storage.from(BUCKET).upload(filePath, buffer, {
+      contentType: 'image/jpeg',
+      cacheControl: '3600',
+      upsert: true,
+    });
+  let sending: ReturnType<typeof send> | undefined;
   let lastError: unknown;
   const startedAt = Date.now();
 
@@ -101,14 +108,8 @@ export async function uploadToStorage(
     }
 
     try {
-      const { error } = await withTimeout(
-        supabase.storage.from(BUCKET).upload(filePath, buffer, {
-          contentType: 'image/jpeg',
-          cacheControl: '3600',
-          upsert: true,
-        }),
-        UPLOAD_TIMEOUT_MS,
-      );
+      sending = send();
+      const { error } = await withTimeout(sending, UPLOAD_TIMEOUT_MS);
 
       if (error) throw error;
 
@@ -123,6 +124,11 @@ export async function uploadToStorage(
     }
   }
 
+  // It can't be cancelled, so it may still arrive. Nobody would know that photo is there.
+  sending?.then(
+    ({ error }) => (error ? undefined : deleteWithRetry(filePath)),
+    () => undefined,
+  );
   throw lastError;
 }
 

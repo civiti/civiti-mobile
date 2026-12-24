@@ -124,7 +124,7 @@ Three screens for someone standing in the street: **camera → place → details
 - **No answer about the place.** The user can choose the sector and type the address. The choice goes as soon as the pin moves or the server answers.
 - **Screen readers.** Android reads a new message from `accessibilityLiveRegion`. iOS does not, so messages that matter also use `useAnnouncement()`.
 - **Notifications.** `useNotifications()` asks only once the report is sent or the flow is closed.
-- **Deleted account.** `deleteSavedDraft()` deletes its draft and photos from the phone, and the photos already uploaded for it from storage. That needs the session, so it runs before the sign-out.
+- **Deleted account.** `deleteSavedDraft()` deletes its draft and photos from the phone, and tries to delete the photos already uploaded for it from storage. That needs the session, so it runs before the sign-out.
 - **Editing** uses the same form and pickers. It starts from one version of the issue, sends that version's `updatedAt`, and the server refuses the edit if the issue has changed since.
 
 ## API Layer
