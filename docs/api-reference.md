@@ -115,4 +115,4 @@ Query (leaderboard): `page`, `pageSize`, `period`
 
 ---
 
-**Total**: 60 endpoints · 14 tags · Spec version: v1
+**Total**: 64 endpoints · 15 tags · Spec version: v1

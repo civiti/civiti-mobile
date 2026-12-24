@@ -177,7 +177,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -316,7 +316,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -386,7 +386,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -451,7 +451,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -546,7 +546,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -642,7 +642,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -733,7 +733,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -793,7 +793,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -923,7 +923,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -987,7 +987,7 @@
                   "resolutionRate": 31.7,
                   "backlogCount": 75,
                   "period": "monthly",
-                  "generatedAt": "2026-12-23T18:11:30.6528915Z"
+                  "generatedAt": "2026-12-24T10:40:00.1658806Z"
                 }
               }
             }
@@ -1030,7 +1030,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1096,7 +1096,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "put": {
@@ -1177,7 +1177,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1230,7 +1230,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1359,6 +1359,76 @@
         }
       }
     },
+    "/api/authorities/suggested": {
+      "get": {
+        "tags": [
+          "Authorities"
+        ],
+        "summary": "Get the authorities to suggest for a problem",
+        "description": "Returns at most 5 active authorities for a problem in a sector of Bucharest, in the order to show them. preselected says which ones to select for the user from the start; the user can change the selection.\n\n- district: The sector, e.g. 'Sector 3'. When missing or unknown, only Primăria Municipiului București is suggested.\n- problemType: illegalParking, abandonedVehicle, pothole, sidewalk, lighting, waste, greenSpace, strayAnimals, illegalConstruction, trafficSign, waterSewer or other.\n- category: An issue category, used only when problemType is missing or unknown.\n\nUnknown values are ignored and never give an error. The city hall of the sector is always suggested.\n\nThis is a public endpoint, no authentication required.",
+        "operationId": "GetSuggestedAuthorities",
+        "parameters": [
+          {
+            "name": "district",
+            "in": "query",
+            "description": "Filter by district",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "problemType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Filter by issue category",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestedAuthorityResponse"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error - An unexpected error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "An unexpected error occurred"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "example": "abc123-def456"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/categories": {
       "get": {
         "tags": [
@@ -1432,14 +1502,14 @@
                   "$ref": "#/components/schemas/CommentResponse"
                 },
                 "example": {
-                  "id": "c5b7f105-6c60-42ce-98ab-a4fcf5ca611d",
-                  "issueId": "eaea6160-3d70-45cc-ba27-5560f6a7d8b7",
+                  "id": "9ca6ced9-c805-4282-96c4-fab4c9715ecc",
+                  "issueId": "d3b4ebe3-5f72-4df2-9ca0-65245b0f48f0",
                   "content": "Am observat și eu această problemă. Este foarte periculoasă pentru pietoni.",
                   "helpfulCount": 5,
                   "isEdited": false,
                   "isDeleted": false,
-                  "createdAt": "2026-12-23T16:11:30.6561103Z",
-                  "updatedAt": "2026-12-23T16:11:30.6561131Z",
+                  "createdAt": "2026-12-24T08:40:00.1893735Z",
+                  "updatedAt": "2026-12-24T08:40:00.1893969Z",
                   "parentCommentId": null,
                   "replyCount": 2,
                   "user": {
@@ -1545,7 +1615,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "delete": {
@@ -1601,7 +1671,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1685,7 +1755,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1750,7 +1820,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "delete": {
@@ -1813,7 +1883,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -1913,7 +1983,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2014,7 +2084,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2063,7 +2133,7 @@
                     {
                       "rank": 1,
                       "user": {
-                        "id": "aea3b2df-f375-459e-92a1-c86f3eae5a64",
+                        "id": "80af0840-3d25-4c46-b681-ff0818d52fa0",
                         "displayName": "Ana Popa",
                         "photoUrl": "https://storage.civiti.ro/avatars/user-456.jpg",
                         "city": "București"
@@ -2081,7 +2151,7 @@
                     {
                       "rank": 2,
                       "user": {
-                        "id": "a575447b-5da4-4522-b231-905f6781feed",
+                        "id": "d52e9c0a-d982-42ff-b73f-ec144814aa99",
                         "displayName": "Mihai Ionescu",
                         "photoUrl": "https://storage.civiti.ro/avatars/user-789.jpg",
                         "city": "Cluj-Napoca"
@@ -2098,7 +2168,7 @@
                     {
                       "rank": 3,
                       "user": {
-                        "id": "793be9e9-1c87-44d3-b3ee-c0d6e4e70960",
+                        "id": "812f442a-8391-4295-9087-f1f9faaf4c73",
                         "displayName": "Elena Dumitrescu",
                         "photoUrl": null,
                         "city": "Timișoara"
@@ -2115,7 +2185,7 @@
                   "period": "monthly",
                   "category": "points",
                   "totalEntries": 125,
-                  "generatedAt": "2026-12-23T18:11:30.6636698Z"
+                  "generatedAt": "2026-12-24T10:40:00.2253452Z"
                 }
               }
             }
@@ -2279,7 +2349,7 @@
                 "example": {
                   "items": [
                     {
-                      "id": "cb6d21f5-74be-4c24-bda8-b2b8dab4fbe7",
+                      "id": "d62acc2b-e5be-4033-b963-88e8d97c61fc",
                       "title": "Groapă periculoasă pe strada Mihai Eminescu",
                       "description": "O groapă adâncă de aproximativ 50cm s-a format în asfalt...",
                       "category": "infrastructure",
@@ -2288,8 +2358,8 @@
                       "emailsSent": 245,
                       "communityVotes": 0,
                       "hasVoted": null,
-                      "createdAt": "2026-12-18T18:11:30.6655079Z",
-                      "updatedAt": "2026-12-23T15:11:30.6655112Z",
+                      "createdAt": "2026-12-19T10:40:00.2396344Z",
+                      "updatedAt": "2026-12-24T07:40:00.2396494Z",
                       "mainPhotoUrl": "https://storage.civiti.ro/photos/issue-123-photo1.jpg",
                       "latitude": 0,
                       "longitude": 0,
@@ -2348,7 +2418,7 @@
                 "district": "Sector 2",
                 "authorities": [
                   {
-                    "authorityId": "03294414-7e90-4885-856a-194da91afad1",
+                    "authorityId": "18038d76-eef5-43aa-99b6-c40f30753835",
                     "customName": null,
                     "customEmail": null
                   },
@@ -2420,7 +2490,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2608,7 +2678,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2741,7 +2811,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2802,7 +2872,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "delete": {
@@ -2861,7 +2931,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -2991,14 +3061,14 @@
                   "$ref": "#/components/schemas/CommentResponse"
                 },
                 "example": {
-                  "id": "bf6ade55-36f3-4668-bbec-ea2ee735ed2d",
-                  "issueId": "c251f475-e1a2-470f-a8de-ab678f30a8d8",
+                  "id": "b2327676-fd4b-47de-ba3f-6a96e7e1e1d2",
+                  "issueId": "1a191685-cac4-4cf2-a5a4-1d9d8785b105",
                   "content": "Am observat și eu această problemă. Este foarte periculoasă pentru pietoni.",
                   "helpfulCount": 5,
                   "isEdited": false,
                   "isDeleted": false,
-                  "createdAt": "2026-12-23T16:11:30.675412Z",
-                  "updatedAt": "2026-12-23T16:11:30.6754149Z",
+                  "createdAt": "2026-12-24T08:40:00.3534778Z",
+                  "updatedAt": "2026-12-24T08:40:00.3534798Z",
                   "parentCommentId": null,
                   "replyCount": 2,
                   "user": {
@@ -3050,7 +3120,117 @@
           }
         },
         "security": [
-          {}
+          { }
+        ]
+      }
+    },
+    "/api/issues/draft-from-photos": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "summary": "Draft a report from photos using AI (requires authentication)",
+        "description": "Suggests a problem type, category, urgency and texts in Romanian from 1 to 4 photos and an optional note. Nothing is saved: the user checks and changes the draft, then creates the issue as usual.\n\nPhotos are sent inline as base64: JPEG, PNG or WebP, at most 1 MB each after decoding and 6 MB for the whole body. Copies of about 1024 px are enough. No address, district or coordinates are accepted.\n\nThe AI never blocks a report. When it is not available, too slow or gives no usable answer, the response is still 200, with null fields, usedFallback=true and a warning for the user.\n\n429 carries a code: PHOTO_DRAFT_RATE_LIMITED (3 requests per minute) or PHOTO_DRAFT_DAILY_LIMIT (20 drafts per day, Romanian time). With either one, go on without a draft.",
+        "operationId": "DraftIssueFromPhotos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftFromPhotosRequest"
+              },
+              "example": {
+                "photos": [
+                  {
+                    "mediaType": "image/jpeg",
+                    "data": "/9j/4A=="
+                  }
+                ],
+                "note": "E aici de câteva luni și ocolesc toți pe carosabil."
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDraftResponse"
+                },
+                "example": {
+                  "isCivicIssue": true,
+                  "problemType": "illegalParking",
+                  "category": "transportation",
+                  "urgency": "medium",
+                  "title": "Mașini parcate pe trotuar",
+                  "description": "Mai multe mașini sunt parcate pe trotuar și îl ocupă aproape complet. Trecerea pietonilor poate fi îngreunată.",
+                  "desiredOutcome": "Eliberarea trotuarului și montarea unor stâlpișori care să împiedice parcarea.",
+                  "communityImpact": "Pietonii, mai ales părinții cu cărucioare și persoanele cu dizabilități, pot fi nevoiți să meargă pe carosabil.",
+                  "confidence": {
+                    "problemType": "high",
+                    "category": "high",
+                    "urgency": "medium",
+                    "title": "high",
+                    "description": "high",
+                    "desiredOutcome": "medium",
+                    "communityImpact": "medium"
+                  },
+                  "privacy": {
+                    "facesVisible": false,
+                    "licensePlatesVisible": true,
+                    "photoIndexes": [
+                      0
+                    ]
+                  },
+                  "usedFallback": false,
+                  "warning": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "413": {
+            "description": "Content Too Large"
+          },
+          "415": {
+            "description": "Unsupported Media Type"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "description": "Internal Server Error - An unexpected error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "An unexpected error occurred"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "example": "abc123-def456"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
         ]
       }
     },
@@ -3117,7 +3297,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3168,7 +3348,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3229,7 +3409,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3332,7 +3512,204 @@
           }
         },
         "security": [
-          {}
+          { }
+        ]
+      }
+    },
+    "/api/places/reverse": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Get the sector and address of a point on the map",
+        "description": "Returns the sector a point is in, from the official ANCPI borders, and its address: the street the point is on and the nearest number on that street.\n\n- Outside the six sectors inServiceArea is false and there is no district or address.\n- street and houseNumber are null when the point is in a park, cemetery or lake; the address is then its name.\n- nearDistrictBorder is true when another sector is within about 30 m; nearbyDistricts lists those sectors, so the user can be asked.\nShow the attribution wherever the address is shown.",
+        "operationId": "ReversePlace",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceReverseResponse"
+                },
+                "example": {
+                  "inServiceArea": true,
+                  "district": "Sector 1",
+                  "address": "Bulevardul Dacia 71, București",
+                  "street": "Bulevardul Dacia",
+                  "houseNumber": "71",
+                  "distanceMeters": 17,
+                  "nearDistrictBorder": true,
+                  "nearbyDistricts": [
+                    "Sector 2"
+                  ],
+                  "attribution": "© OpenStreetMap contributors (ODbL). Limitele sectoarelor: ANCPI (CC BY 4.0)"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          },
+          "500": {
+            "description": "Internal Server Error - An unexpected error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "An unexpected error occurred"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "example": "abc123-def456"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
+        ]
+      }
+    },
+    "/api/places/suggest": {
+      "get": {
+        "tags": [
+          "Places"
+        ],
+        "summary": "Suggest addresses, streets and landmarks in București",
+        "description": "Returns suggestions for a partly typed address, best first. Made to be called while the user types.\n\nQuery parameters:\n- q: The text typed so far, at most 120 characters. Diacritics, capitals, word order and common abbreviations do not matter. Fewer than 2 letters or digits give an empty list.\n- lat, lng: Optional position (e.g., the pin). Nearer results move up, and of a house number that exists twice on a street the nearer one is taken; give both or neither.\n- limit: Number of suggestions, 1 to 10 (default: 5). Values outside the range are moved to its ends.\n\nEach suggestion has a kind: 'address' (street and number), 'street' (the position is the middle of the street) or 'place' (landmark).\nisExact is false when the position may be off, e.g. a house number that is not in the map data or is in it in two places far apart: let the user check the pin.\nShow the attribution wherever the suggestions are shown.",
+        "operationId": "SuggestPlaces",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceSuggestionsResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "label": "Strada Reșița 14",
+                      "secondaryText": "Sector 4",
+                      "kind": "address",
+                      "address": "Strada Reșița 14, București",
+                      "latitude": 44.38429,
+                      "longitude": 26.10154,
+                      "district": "Sector 4",
+                      "isExact": true
+                    },
+                    {
+                      "label": "Piața Reșița 14",
+                      "secondaryText": "Sector 4",
+                      "kind": "address",
+                      "address": "Piața Reșița 14, București",
+                      "latitude": 44.37944,
+                      "longitude": 26.0994,
+                      "district": "Sector 4",
+                      "isExact": false
+                    }
+                  ],
+                  "attribution": "© OpenStreetMap contributors (ODbL). Limitele sectoarelor: ANCPI (CC BY 4.0)"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          },
+          "500": {
+            "description": "Internal Server Error - An unexpected error occurred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "An unexpected error occurred"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "example": "abc123-def456"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          { }
         ]
       }
     },
@@ -3362,7 +3739,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3405,7 +3782,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3459,7 +3836,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3530,7 +3907,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "delete": {
@@ -3586,7 +3963,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3615,14 +3992,14 @@
                   "longestLoginStreak": 15,
                   "recentBadges": [
                     {
-                      "id": "505a2165-eab3-4ab1-8ebd-e4eb7efe1fc2",
+                      "id": "ede752a8-7f1b-49f0-a019-ccf88a6db1c6",
                       "name": "First Issue",
                       "description": "Created your first issue",
                       "iconUrl": "https://storage.civiti.ro/badges/first-issue.svg",
                       "category": "Participation",
                       "rarity": "Common",
                       "requirementDescription": "Report your first civic issue",
-                      "earnedAt": "2026-11-23T18:11:30.6802902Z",
+                      "earnedAt": "2026-11-24T10:40:00.4605124Z",
                       "isEarned": true,
                       "nameRo": "",
                       "descriptionRo": "",
@@ -3631,14 +4008,14 @@
                       "requirementDescriptionRo": null
                     },
                     {
-                      "id": "b7652ae2-e621-49f3-b22c-30342506efd4",
+                      "id": "2da88c71-d897-4dff-81fd-d4604c8ffa37",
                       "name": "Email Warrior",
                       "description": "Sent 100 emails for civic causes",
                       "iconUrl": "https://storage.civiti.ro/badges/email-warrior.svg",
                       "category": "Engagement",
                       "rarity": "Rare",
                       "requirementDescription": "Send 100 emails through campaigns",
-                      "earnedAt": "2026-12-16T18:11:30.680295Z",
+                      "earnedAt": "2026-12-17T10:40:00.4605451Z",
                       "isEarned": true,
                       "nameRo": "",
                       "descriptionRo": "",
@@ -3649,7 +4026,7 @@
                   ],
                   "activeAchievements": [
                     {
-                      "id": "e22eb4dd-62d8-4f85-a093-0ff05460bad1",
+                      "id": "a8756204-f99f-4c1e-ab5f-70465faeec9e",
                       "title": "Campaign Starter",
                       "description": "Start 10 email campaigns",
                       "progress": 7,
@@ -3702,7 +4079,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3769,7 +4146,7 @@
                 "example": {
                   "items": [
                     {
-                      "id": "fa79be90-eba4-44dd-889c-3b3a43985422",
+                      "id": "9f24df24-7bb2-4ad4-a93e-93d8a93d2ab5",
                       "title": "Groapă periculoasă pe strada Mihai Eminescu",
                       "description": "O groapă adâncă de aproximativ 50cm s-a format în asfalt...",
                       "category": "infrastructure",
@@ -3778,8 +4155,8 @@
                       "emailsSent": 245,
                       "communityVotes": 0,
                       "hasVoted": null,
-                      "createdAt": "2026-12-18T18:11:30.6812261Z",
-                      "updatedAt": "2026-12-23T15:11:30.6812274Z",
+                      "createdAt": "2026-12-19T10:40:00.4753662Z",
+                      "updatedAt": "2026-12-24T07:40:00.4753688Z",
                       "mainPhotoUrl": "https://storage.civiti.ro/photos/issue-123-photo1.jpg",
                       "latitude": 0,
                       "longitude": 0,
@@ -3823,7 +4200,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3904,7 +4281,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -3978,7 +4355,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -4029,7 +4406,7 @@
                     {
                       "rank": 1,
                       "user": {
-                        "id": "39404e19-7f54-4905-91cb-f0becc8a8047",
+                        "id": "27f6d50e-544e-444b-8499-64c2dd57ceed",
                         "displayName": "Ana Popa",
                         "photoUrl": "https://storage.civiti.ro/avatars/user-456.jpg",
                         "city": "București"
@@ -4047,7 +4424,7 @@
                     {
                       "rank": 2,
                       "user": {
-                        "id": "4e4d2564-496b-473f-9ace-caa77e77472e",
+                        "id": "9bb404ad-4406-4d6d-b9b7-d13bac9c318d",
                         "displayName": "Mihai Ionescu",
                         "photoUrl": "https://storage.civiti.ro/avatars/user-789.jpg",
                         "city": "Cluj-Napoca"
@@ -4064,7 +4441,7 @@
                     {
                       "rank": 3,
                       "user": {
-                        "id": "ebd64a4e-236e-4664-8b46-4fa3d5e660a5",
+                        "id": "00beb9bf-4fbd-40b0-99c4-69d8ecb6d447",
                         "displayName": "Elena Dumitrescu",
                         "photoUrl": null,
                         "city": "Timișoara"
@@ -4081,7 +4458,7 @@
                   "period": "monthly",
                   "category": "points",
                   "totalEntries": 125,
-                  "generatedAt": "2026-12-23T18:11:30.682974Z"
+                  "generatedAt": "2026-12-24T10:40:00.4814848Z"
                 }
               }
             }
@@ -4126,7 +4503,7 @@
                   "$ref": "#/components/schemas/UserProfileResponse"
                 },
                 "example": {
-                  "id": "b91ca6cf-af4b-45e7-98d3-b9615dcc7dff",
+                  "id": "0595a98e-efef-4408-9b57-8f135c01b911",
                   "email": "ion.popescu@example.com",
                   "displayName": "Ion Popescu",
                   "photoUrl": "https://storage.civiti.ro/avatars/user-123.jpg",
@@ -4136,7 +4513,7 @@
                   "residenceType": "Apartment",
                   "points": 150,
                   "level": 2,
-                  "createdAt": "2026-11-23T18:11:30.6836975Z",
+                  "createdAt": "2026-11-24T10:40:00.484899Z",
                   "emailVerified": true,
                   "issueUpdatesEnabled": true,
                   "communityNewsEnabled": true,
@@ -4179,7 +4556,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "post": {
@@ -4221,7 +4598,7 @@
                   "$ref": "#/components/schemas/UserProfileResponse"
                 },
                 "example": {
-                  "id": "e625a3fc-5a49-40c9-b186-806bfc2b4c9d",
+                  "id": "23bea8cf-1e5b-4ef1-82e4-f590837a0e47",
                   "email": "ion.popescu@example.com",
                   "displayName": "Ion Popescu",
                   "photoUrl": "https://storage.civiti.ro/avatars/user-123.jpg",
@@ -4231,7 +4608,7 @@
                   "residenceType": "Apartment",
                   "points": 150,
                   "level": 2,
-                  "createdAt": "2026-11-23T18:11:30.6845095Z",
+                  "createdAt": "2026-11-24T10:40:00.4970394Z",
                   "emailVerified": true,
                   "issueUpdatesEnabled": true,
                   "communityNewsEnabled": true,
@@ -4251,7 +4628,7 @@
                   "$ref": "#/components/schemas/UserProfileResponse"
                 },
                 "example": {
-                  "id": "b67255ae-17c2-4558-a096-ff73fc060eef",
+                  "id": "e90328ce-d3b0-4db2-88a2-b0bc712677a8",
                   "email": "ion.popescu@example.com",
                   "displayName": "Ion Popescu",
                   "photoUrl": "https://storage.civiti.ro/avatars/user-123.jpg",
@@ -4261,7 +4638,7 @@
                   "residenceType": "Apartment",
                   "points": 150,
                   "level": 2,
-                  "createdAt": "2026-11-23T18:11:30.6845525Z",
+                  "createdAt": "2026-11-24T10:40:00.4971908Z",
                   "emailVerified": true,
                   "issueUpdatesEnabled": true,
                   "communityNewsEnabled": true,
@@ -4307,7 +4684,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       },
       "put": {
@@ -4336,7 +4713,7 @@
                   "$ref": "#/components/schemas/UserProfileResponse"
                 },
                 "example": {
-                  "id": "9af1965c-517f-419d-9536-90ec34186518",
+                  "id": "e3aa0730-7209-4acc-bb3e-1950876f9b32",
                   "email": "ion.popescu@example.com",
                   "displayName": "Ion Popescu",
                   "photoUrl": "https://storage.civiti.ro/avatars/user-123.jpg",
@@ -4346,7 +4723,7 @@
                   "residenceType": "Apartment",
                   "points": 150,
                   "level": 2,
-                  "createdAt": "2026-11-23T18:11:30.6850562Z",
+                  "createdAt": "2026-11-24T10:40:00.4998133Z",
                   "emailVerified": true,
                   "issueUpdatesEnabled": true,
                   "communityNewsEnabled": true,
@@ -4389,7 +4766,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -4449,7 +4826,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     },
@@ -4509,7 +4886,7 @@
           }
         },
         "security": [
-          {}
+          { }
         ]
       }
     }
@@ -5745,6 +6122,48 @@
         },
         "additionalProperties": false
       },
+      "DraftConfidence": {
+        "enum": [
+          "Low",
+          "Medium",
+          "High"
+        ],
+        "type": "string",
+        "description": "Possible values: Low, Medium, High",
+        "format": "int32"
+      },
+      "DraftFromPhotosRequest": {
+        "type": "object",
+        "properties": {
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftPhoto"
+            },
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "DraftPhoto": {
+        "type": "object",
+        "properties": {
+          "mediaType": {
+            "type": "string",
+            "nullable": true
+          },
+          "data": {
+            "type": "string",
+            "format": "byte",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "EnhanceTextRequest": {
         "required": [
           "category",
@@ -6180,6 +6599,25 @@
           }
         },
         "additionalProperties": false
+      },
+      "IssueProblemType": {
+        "enum": [
+          "IllegalParking",
+          "AbandonedVehicle",
+          "Pothole",
+          "Sidewalk",
+          "Lighting",
+          "Waste",
+          "GreenSpace",
+          "StrayAnimals",
+          "IllegalConstruction",
+          "TrafficSign",
+          "WaterSewer",
+          "Other"
+        ],
+        "type": "string",
+        "description": "Possible values: IllegalParking, AbandonedVehicle, Pothole, Sidewalk, Lighting, Waste, GreenSpace, StrayAnimals, IllegalConstruction, TrafficSign, WaterSewer, Other",
+        "format": "int32"
       },
       "IssueResolutionPhotoResponse": {
         "type": "object",
@@ -6673,6 +7111,199 @@
         },
         "additionalProperties": false
       },
+      "PhotoDraftConfidence": {
+        "type": "object",
+        "properties": {
+          "problemType": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "category": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "title": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "description": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "desiredOutcome": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          },
+          "communityImpact": {
+            "$ref": "#/components/schemas/DraftConfidence"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PhotoDraftPrivacy": {
+        "type": "object",
+        "properties": {
+          "facesVisible": {
+            "type": "boolean"
+          },
+          "licensePlatesVisible": {
+            "type": "boolean"
+          },
+          "photoIndexes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PhotoDraftResponse": {
+        "type": "object",
+        "properties": {
+          "isCivicIssue": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "problemType": {
+            "$ref": "#/components/schemas/IssueProblemType"
+          },
+          "category": {
+            "$ref": "#/components/schemas/IssueCategory"
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/UrgencyLevel"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "desiredOutcome": {
+            "type": "string",
+            "nullable": true
+          },
+          "communityImpact": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/PhotoDraftConfidence"
+          },
+          "privacy": {
+            "$ref": "#/components/schemas/PhotoDraftPrivacy"
+          },
+          "usedFallback": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlaceReverseResponse": {
+        "type": "object",
+        "properties": {
+          "inServiceArea": {
+            "type": "boolean"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "houseNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "distanceMeters": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "nearDistrictBorder": {
+            "type": "boolean"
+          },
+          "nearbyDistricts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "attribution": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlaceSuggestion": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondaryText": {
+            "type": "string",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "isExact": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlaceSuggestionsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlaceSuggestion"
+            },
+            "nullable": true
+          },
+          "attribution": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RegisterPushTokenRequest": {
         "required": [
           "platform",
@@ -6772,6 +7403,37 @@
         "type": "object",
         "properties": {
           "enabled": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SuggestedAuthorityResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "district": {
+            "type": "string",
+            "nullable": true
+          },
+          "preselected": {
             "type": "boolean"
           }
         },
@@ -7196,6 +7858,9 @@
     },
     {
       "name": "JWKS"
+    },
+    {
+      "name": "Places"
     },
     {
       "name": "User"
