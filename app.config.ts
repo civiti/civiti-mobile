@@ -1,6 +1,6 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
-const EAS_PROJECT_ID = 'ecac8e78-3fdd-4005-b420-2d2dadb860f4';
+const EAS_PROJECT_ID = '62c02d1b-690a-4814-8315-9d874583e3d6';
 
 const CAMERA_PERMISSION =
   'Civiti are nevoie de acces la cameră pentru a fotografia problemele comunitare.';
@@ -8,7 +8,7 @@ const CAMERA_PERMISSION =
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Civiti',
-  slug: 'Civiti-Mobile',
+  slug: 'civiti',
   // Also the update runtime version: raise it whenever native code or config changes.
   version: '1.1.0',
   runtimeVersion: { policy: 'appVersion' },
@@ -138,5 +138,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       projectId: EAS_PROJECT_ID,
     },
   },
-  owner: 'sorvas',
+  owner: 'civiti',
 });
