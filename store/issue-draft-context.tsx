@@ -80,8 +80,12 @@ type IssueDraftContextValue = {
   getUploadState: (photo: DraftPhoto) => UploadState;
   retryUpload: (photo: DraftPhoto) => void;
 
-  /** Call when sending starts: even a report that seems to fail can reach the server. */
-  markPhotosSent: () => void;
+  /**
+   * Call before sending, and wait for it: even a report that seems to fail can reach the
+   * server, also when the app is closed before the answer. Never rejects, a phone without
+   * free space can still send.
+   */
+  markPhotosSent: () => Promise<void>;
   /** Call when the server clearly refused the report, so no issue has these photos. */
   unmarkPhotosSent: () => void;
   /** Deletes the draft with its photos, on the phone and in storage. */
@@ -168,21 +172,23 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
   }, [storageKey, dispatch]);
 
   const save = useCallback(
-    (value: IssueDraft) => {
+    async (value: IssueDraft) => {
       const isEmpty = value.photos.length === 0;
       if (isEmpty && hasUnreadDraft.current) return;
       hasUnreadDraft.current = false;
-      const saving = isEmpty
-        ? AsyncStorage.removeItem(storageKey)
-        : AsyncStorage.setItem(storageKey, serializeDraft(value));
-      saving.catch((err: unknown) => console.warn('[new-issue] Saving the draft failed:', err));
+      try {
+        if (isEmpty) await AsyncStorage.removeItem(storageKey);
+        else await AsyncStorage.setItem(storageKey, serializeDraft(value));
+      } catch (err) {
+        console.warn('[new-issue] Saving the draft failed:', err);
+      }
     },
     [storageKey],
   );
 
   useEffect(() => {
     if (isLoading) return;
-    const timer = setTimeout(() => save(draft), SAVE_DELAY_MS);
+    const timer = setTimeout(() => void save(draft), SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [draft, isLoading, save]);
 
@@ -193,7 +199,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
   }, [isLoading]);
   useEffect(
     () => () => {
-      if (!isLoadingRef.current) save(latest.current);
+      if (!isLoadingRef.current) void save(latest.current);
     },
     [save],
   );
@@ -228,7 +234,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
     (photo: DraftPhoto) => {
       dispatch({ type: 'photoRemoved', id: photo.id });
       // At once, so that a saved draft never has a photo that is deleted already.
-      save(latest.current);
+      void save(latest.current);
       // A text about photos that are all gone helps nobody.
       if (running.current && !hasAnyPhoto(latest.current.photos, running.current.photoIds)) {
         stopReading();
@@ -347,7 +353,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
     setIsUploadAllowed(false);
     const { photos } = latest.current;
     dispatch({ type: 'cleared' });
-    save(latest.current);
+    void save(latest.current);
     photos.forEach(deleteDraftPhoto);
   }, [dispatch, save, stopReading]);
 
@@ -371,11 +377,11 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         // Saved at once: the app may be closed before the server answers.
         markPhotosSent: () => {
           dispatch({ type: 'photosSent' });
-          save(latest.current);
+          return save(latest.current);
         },
         unmarkPhotosSent: () => {
           dispatch({ type: 'photosRefused' });
-          save(latest.current);
+          void save(latest.current);
         },
       }) satisfies Partial<IssueDraftContextValue>,
     [dispatch, save],

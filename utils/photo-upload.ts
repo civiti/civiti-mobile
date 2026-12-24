@@ -12,7 +12,7 @@ const SMALL_FILE_THRESHOLD = 500 * 1024; // 500KB — skip recompression below t
 
 /**
  * A connection that stalls never fails by itself. A slow one needs this long: two photos
- * at once at 100 kbit/s. After this time no new attempt starts, so the user can decide.
+ * at once at 100 kbit/s. It counts for all attempts together, so that the user can decide.
  */
 const UPLOAD_TIMEOUT_MS = 180_000;
 const MAX_RETRIES = 3;
@@ -100,16 +100,20 @@ export async function uploadToStorage(
   let lastError: unknown;
   const startedAt = Date.now();
 
+  const getTimeLeft = () => UPLOAD_TIMEOUT_MS - (Date.now() - startedAt);
+
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) {
-      if (Date.now() - startedAt >= UPLOAD_TIMEOUT_MS) break;
       const delay = Math.min(INITIAL_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
+      if (getTimeLeft() <= delay) break;
       await new Promise((resolve) => setTimeout(resolve, delay));
+      // The phone may have slept in the meantime.
+      if (getTimeLeft() <= 0) break;
     }
 
     try {
       sending = send();
-      const { error } = await withTimeout(sending, UPLOAD_TIMEOUT_MS);
+      const { error } = await withTimeout(sending, getTimeLeft());
 
       if (error) throw error;
 

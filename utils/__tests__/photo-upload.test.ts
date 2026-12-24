@@ -59,6 +59,28 @@ it('gives up when the connection stalls, so that the user can decide', async () 
   expect(mockUpload).toHaveBeenCalledTimes(1);
 });
 
+it('gives all attempts together no more time than a single one', async () => {
+  mockUpload
+    .mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve({ error: new Error('lost') }), 170_000)),
+    )
+    .mockImplementation(never);
+  const uploading = expect(uploadToStorage('file://a.jpg', 'ana')).rejects.toThrow('timeout');
+  await jest.advanceTimersByTimeAsync(180_000);
+  await uploading;
+  expect(mockUpload).toHaveBeenCalledTimes(2);
+});
+
+it('does not start again when the time ends while it waits', async () => {
+  mockUpload.mockImplementation(
+    () => new Promise((resolve) => setTimeout(() => resolve({ error: new Error('lost') }), 179_500)),
+  );
+  const uploading = expect(uploadToStorage('file://a.jpg', 'ana')).rejects.toThrow('lost');
+  await jest.advanceTimersByTimeAsync(185_000);
+  await uploading;
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+});
+
 it('leaves no photo behind that arrives after it gave up', async () => {
   mockUpload.mockImplementation(
     () => new Promise((resolve) => setTimeout(() => resolve({ error: null }), 200_000)),

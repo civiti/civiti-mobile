@@ -12,6 +12,7 @@ import { BorderRadius, Spacing } from '@/constants/spacing';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import { useEditPhotoUpload } from '@/hooks/use-edit-photo-upload';
 import { useEnhanceText } from '@/hooks/use-enhance-text';
+import { useNavigateWhenFocused } from '@/hooks/use-navigate-when-focused';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useUpdateIssue } from '@/hooks/use-update-issue';
@@ -60,6 +61,7 @@ export default function EditIssueScreen() {
   const { mutate: updateIssue, isPending: isSaving, error: saveError } = useUpdateIssue(issue.id);
   // Nobody would see that it failed once the screen is closed.
   const allowRemove = usePreventRemove(isSaving);
+  const navigateWhenFocused = useNavigateWhenFocused();
   // Saving always sends the issue back for review, so an unchanged one is only
   // worth sending when it was rejected.
   const canSave =
@@ -74,8 +76,10 @@ export default function EditIssueScreen() {
     updateIssue(request, {
       onSuccess: () => {
         Alert.alert(text.saveSuccess);
-        allowRemove();
-        router.back();
+        navigateWhenFocused(() => {
+          allowRemove();
+          router.back();
+        });
       },
       onError: (error) => {
         if (error instanceof ApiError && error.code === 'ISSUE_EDIT_CONFLICT') {

@@ -13,6 +13,7 @@ import { Spacing } from '@/constants/spacing';
 import { useAnnouncement } from '@/hooks/use-announcement';
 import { useCreateIssue } from '@/hooks/use-create-issue';
 import { useEnhanceText } from '@/hooks/use-enhance-text';
+import { useNavigateWhenFocused } from '@/hooks/use-navigate-when-focused';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ApiError, AuthError } from '@/services/errors';
@@ -84,8 +85,11 @@ function DetailsForm() {
 
   // ─── Sending ──────────────────────────────────────────────────
 
-  const { mutate: createIssue, isPending: isSending } = useCreateIssue();
+  const { mutate: createIssue, isPending: isSending } = useCreateIssue({
+    onBeforeSend: markPhotosSent,
+  });
   const allowRemove = usePreventRemove(isSending);
+  const navigateWhenFocused = useNavigateWhenFocused();
   // The user is done, so it goes out as soon as nothing is loading anymore.
   const [isSendRequested, setIsSendRequested] = useState(false);
   // Between the tap and the request, while the keyboard closes.
@@ -120,23 +124,27 @@ function DetailsForm() {
   const isSent = useRef(false);
 
   const submit = useEffectEvent(() => {
-    if (!request || isSending) return;
-    markPhotosSent();
+    // A sent one can still be here, under a screen that was opened in the meantime.
+    if (!request || isSending || isSent.current) return;
     createIssue(request, {
       onSuccess: () => {
         isSent.current = true;
-        allowRemove();
-        // First closes the screens below, so that nothing leads back to a sent report.
-        router.dismissTo('/new-issue');
-        router.replace('/new-issue/success');
+        navigateWhenFocused(() => {
+          allowRemove();
+          // First closes the screens below, so that nothing leads back to a sent report.
+          router.dismissTo('/new-issue');
+          router.replace('/new-issue/success');
+        });
       },
       onError: (error) => {
         setIsSendRequested(false);
         // This says nothing about an earlier try that may have arrived.
         if (isRefusal(error) && !mayHaveArrived) unmarkPhotosSent();
         if (error instanceof AuthError || (error instanceof ApiError && error.status === 401)) {
-          allowRemove();
-          router.replace({ pathname: '/login', params: { next: 'new-issue' } });
+          navigateWhenFocused(() => {
+            allowRemove();
+            router.replace({ pathname: '/login', params: { next: 'new-issue' } });
+          });
           return;
         }
         setFailure(

@@ -261,6 +261,22 @@ it('stays open until the save has ended, so that a failure is not missed', async
   await expectClosed();
 });
 
+it('does not close a report that was opened from a notification while it saved', async () => {
+  let answer: (value: IssueDetailResponse) => void = () => undefined;
+  jest.mocked(updateUserIssue).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  await open();
+  await save();
+  await act(() => router.push({ pathname: '/issues/[id]', params: { id: 'other' } }));
+  await act(async () => answer(issue));
+  expect(screen).toHavePathname('/issues/other');
+  await leave();
+  await expectClosed();
+});
+
 it('asks first when the edit takes a public issue off the site', async () => {
   await open({ ...issue, status: 'Active' });
   await save();

@@ -173,6 +173,7 @@ const app = {
   _layout: Root,
   index: () => <Text>home</Text>,
   'my-issues': () => <Text>mine</Text>,
+  'issues/[id]': () => <Text>another report</Text>,
   login: () => <Text>login</Text>,
   'new-issue/_layout': NewIssueLayout,
   'new-issue/index': Camera,
@@ -456,6 +457,88 @@ describe('sending', () => {
     await open(saved!);
     expect(await screen.findByText(text.sendUnsure)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: text.viewMyIssues })).toBeOnTheScreen();
+  });
+
+  it('goes out only once the phone knows that it may have arrived', async () => {
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    const saving = later<void>();
+    jest.mocked(AsyncStorage.setItem).mockReturnValueOnce(saving.promise);
+    await send();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(createIssue).not.toHaveBeenCalled();
+    // Nothing can change or close it anymore.
+    await act(() => router.back());
+    expect(getScreens()).toContain('details');
+
+    await act(async () => saving.resolve());
+    await waitFor(() => expect(getScreens()).toContain('success'));
+    expect(createIssue).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes out also when the phone has no space left to save anything', async () => {
+    await open(finished);
+    await screen.findByText('Primăria S4');
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+    await send();
+    await waitFor(() => expect(getScreens()).toContain('success'));
+    expect(createIssue).toHaveBeenCalledTimes(1);
+  });
+
+  describe('while the user looks at a report from a notification', () => {
+    const openAnother = () =>
+      act(() => router.push({ pathname: '/issues/[id]', params: { id: 'other' } }));
+
+    it('goes out once, and shows that only when the user is back', async () => {
+      const upload = later<string>();
+      jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+      await open({ ...finished, photos: [photo('a', null)] });
+      await screen.findByText('Primăria S4');
+      await send();
+      await openAnother();
+      await act(async () => upload.resolve('https://x/late.jpg'));
+      await waitFor(() => expect(createIssue).toHaveBeenCalledTimes(1));
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(screen).toHavePathname('/issues/other');
+
+      // The draft can still change by itself in the meantime.
+      jest.mocked(getSuggestedAuthorities).mockResolvedValue([authority('Poliția')]);
+      await act(() => client.refetchQueries({ queryKey: ['authorities', 'suggested'] }));
+      await act(async () => jest.advanceTimersByTime(1000));
+      expect(createIssue).toHaveBeenCalledTimes(1);
+
+      await act(() => router.back());
+      await waitFor(() => expect(getScreens()).toContain('success'));
+      expect(getScreens()).not.toContain('details');
+      expect(createIssue).toHaveBeenCalledTimes(1);
+      await waitFor(async () => expect(await AsyncStorage.getItem(KEY)).toBeNull());
+    });
+
+    it('asks to sign in again only when the user is back', async () => {
+      const answer = later<never>();
+      jest.mocked(createIssue).mockReturnValueOnce(answer.promise);
+      await open(finished);
+      await screen.findByText('Primăria S4');
+      await send();
+      await openAnother();
+      await act(async () => answer.reject(new AuthError()));
+      expect(screen).toHavePathname('/issues/other');
+      await act(() => router.back());
+      await waitFor(() => expect(screen).toHavePathnameWithParams('/login?next=new-issue'));
+    });
+
+    it('says when the user is back that it failed', async () => {
+      const answer = later<never>();
+      jest.mocked(createIssue).mockReturnValueOnce(answer.promise);
+      await open(finished);
+      await screen.findByText('Primăria S4');
+      await send();
+      await openAnother();
+      await act(async () => answer.reject(new NetworkError()));
+      expect(screen).toHavePathname('/issues/other');
+      await act(() => router.back());
+      expect(await screen.findByText(text.sendUnsure)).toBeOnTheScreen();
+    });
   });
 
   const wasMarked = async () => {

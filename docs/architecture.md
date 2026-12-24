@@ -59,6 +59,7 @@ hooks/                        # One hook per data concern
   use-suggested-authorities.ts # useQuery: authorities that fit the problem + keeps the draft in line
   use-place-search.ts         # useQuery: address search and the address at a point
   use-announcement.ts         # VoiceOver reads a message when it appears
+  use-navigate-when-focused.ts # Leaves a screen only while it is the one on top
 
 services/
   api-client.ts               # Fetch wrapper (base URL, auth headers, error mapping)
