@@ -88,6 +88,12 @@ function DetailsForm() {
   const allowRemove = usePreventRemove(isSending);
   // The user is done, so it goes out as soon as nothing is loading anymore.
   const [isSendRequested, setIsSendRequested] = useState(false);
+  // Between the tap and the request, while the keyboard closes.
+  const isSendCalledOff = useRef(false);
+  const callOffSend = () => {
+    isSendCalledOff.current = true;
+    setIsSendRequested(false);
+  };
   // Who asks for a new text wants to read it first.
   if (isSendRequested && isAutofilling) setIsSendRequested(false);
   const isWaitingForPhotos = isSendRequested && isUploading;
@@ -106,7 +112,7 @@ function DetailsForm() {
 
   const enhancement = useEnhanceText({
     draft,
-    onRequest: () => setIsSendRequested(false),
+    onRequest: callOffSend,
     onReplace: replaceTexts,
     onRestore: restoreTexts,
   });
@@ -164,25 +170,27 @@ function DetailsForm() {
     stopAutofill();
     enhancement.stop();
     retryUploads();
+    isSendCalledOff.current = false;
     await closeKeyboard();
-    setIsSendRequested(true);
+    if (!isSendCalledOff.current) setIsSendRequested(true);
   };
 
-  // Someone who still changes something is not done yet.
+  // Someone who still changes something is not done yet. While the keyboard closes, a change
+  // is its correction of the last word, and that goes along.
   const change = (fields: Partial<DraftFields>) => {
     setIsSendRequested(false);
     editFields(fields);
   };
   const requestAutofill = () => {
-    setIsSendRequested(false);
+    callOffSend();
     enhancement.stop();
   };
   const openAuthorities = () => {
-    setIsSendRequested(false);
+    callOffSend();
     router.navigate('/new-issue/authorities');
   };
   const retrySuggestions = () => {
-    setIsSendRequested(false);
+    callOffSend();
     void suggestions.retry();
   };
 

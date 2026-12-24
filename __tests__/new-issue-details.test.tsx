@@ -877,6 +877,21 @@ it('sends the last word as the keyboard corrected it, also while photos upload',
   );
 });
 
+it.each([
+  ['opens the authorities', () => screen.getByText('Primăria S4')],
+  ['asks for a better text', () => screen.getByRole('button', { name: text.enhance })],
+])('does not send for someone who %s while the keyboard closes', async (_, getTarget) => {
+  jest.mocked(enhanceText).mockReturnValue(new Promise(() => undefined));
+  const keyboard = holdKeyboard();
+  await open(finished);
+  await screen.findByText('Primăria S4');
+  await send();
+  await fireEvent.press(getTarget());
+  await keyboard.close();
+  await act(async () => jest.advanceTimersByTime(1000));
+  expect(createIssue).not.toHaveBeenCalled();
+});
+
 describe('improving the text', () => {
   const written = 'Groapa de la trecere e tot mai mare.';
   const improved: EnhanceTextResponse = {
