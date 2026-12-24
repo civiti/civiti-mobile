@@ -247,6 +247,7 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 - Another note names the photos that show faces or licence plates, because the photos will be public
 - **Categorie** (chips) · **Titlu** (required, max 150) · **Descriere** (required, 10-2000)
 - "Mai multe detalii": urgency, desired outcome, community impact (optional)
+- "Îmbunătățește cu AI" below the description rewords the description, the desired outcome and the community impact, also after the user edited them. "Revino la textul dinainte" takes it back. The same button is in the edit form
 - **Loc** and **Autorități responsabile** open their own screens. Authorities are chosen automatically from the sector and the kind of problem; the user can choose others or type one (max 5)
 - "Trimite" is always visible. Photos upload in the background. After a tap before they are done, the user is asked to stay on the screen, and the report goes out as soon as they are
 
@@ -257,7 +258,7 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 
 **Draft saving**: automatic on every change, per account, on the phone only. Deleted together with the account, including photos that were already uploaded but not sent.
 
-**API**: `GET /api/places/reverse`, `GET /api/places/suggest`, `POST /api/issues/draft-from-photos`, `GET /api/authorities/suggested`, `GET /api/authorities`, `POST /api/issues` with `CreateIssueRequest`
+**API**: `GET /api/places/reverse`, `GET /api/places/suggest`, `POST /api/issues/draft-from-photos`, `POST /api/issues/enhance-text`, `GET /api/authorities/suggested`, `GET /api/authorities`, `POST /api/issues` with `CreateIssueRequest`
 
 ---
 

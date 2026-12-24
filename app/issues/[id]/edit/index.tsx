@@ -11,6 +11,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import { useEditPhotoUpload } from '@/hooks/use-edit-photo-upload';
+import { useEnhanceText } from '@/hooks/use-enhance-text';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useUpdateIssue } from '@/hooks/use-update-issue';
@@ -39,6 +40,10 @@ export default function EditIssueScreen() {
     [dispatch],
   );
   const suggestions = useFollowSuggestions(draft, suggestAuthorities);
+  const enhancement = useEnhanceText({
+    fields: draft.fields,
+    onReplace: (from, to) => dispatch({ type: 'textReplaced', from, to }),
+  });
 
   // ─── What is missing ──────────────────────────────────────────
 
@@ -88,7 +93,11 @@ export default function EditIssueScreen() {
     setHasTriedToSave(true);
     if (Object.keys(gaps).length > 0) {
       form.current?.showFirstGap(gaps);
-    } else if (isActive) {
+      return;
+    }
+    // Only what is on the screen now is saved, also after the question.
+    enhancement.stop();
+    if (isActive) {
       Alert.alert(text.saveActiveTitle, text.reviewNoticeActive, [
         { text: Localization.actions.cancel, style: 'cancel' },
         { text: text.save, onPress: save },
@@ -106,6 +115,7 @@ export default function EditIssueScreen() {
       draft={draft}
       errors={hasTriedToSave ? gaps : {}}
       suggestions={suggestions}
+      enhancement={enhancement}
       isLocked={isSaving}
       onFieldsChange={(change) => dispatch({ type: 'fieldEdited', change })}
       onChangePlace={() =>

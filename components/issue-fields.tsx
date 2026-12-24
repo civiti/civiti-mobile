@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 
 import { SkeletonBlock } from '@/components/loading-skeleton';
@@ -40,6 +40,8 @@ type IssueFieldsProps = {
   isLoading?: boolean;
   /** Where a field starts, from the top of this component. For scrolling to an error. */
   onFieldLayout?: (name: RequiredFieldName, y: number) => void;
+  /** Right below the description. */
+  children?: ReactNode;
 };
 
 export function IssueFields({
@@ -49,6 +51,7 @@ export function IssueFields({
   unsureFields = [],
   isLoading = false,
   onFieldLayout,
+  children,
 }: IssueFieldsProps) {
   const scheme = useColorScheme() ?? 'light';
   const [isExpanded, setIsExpanded] = useState(false);
@@ -81,17 +84,19 @@ export function IssueFields({
         onLayout={reportLayout('title')}
       />
 
-      <TextField
-        label={text.descriptionLabel}
-        placeholder={text.descriptionPlaceholder}
-        value={fields.description}
-        onChangeText={(description) => onChange({ description })}
-        maxLength={MAX_ISSUE_DESCRIPTION_LENGTH}
-        error={errors.description}
-        isUnsure={isUnsure('description')}
-        isLoading={isLoading}
-        onLayout={reportLayout('description')}
-      />
+      <View style={styles.field} onLayout={reportLayout('description')}>
+        <TextField
+          label={text.descriptionLabel}
+          placeholder={text.descriptionPlaceholder}
+          value={fields.description}
+          onChangeText={(description) => onChange({ description })}
+          maxLength={MAX_ISSUE_DESCRIPTION_LENGTH}
+          error={errors.description}
+          isUnsure={isUnsure('description')}
+          isLoading={isLoading}
+        />
+        {children}
+      </View>
 
       <View>
         <Pressable

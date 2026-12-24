@@ -30,6 +30,7 @@ import {
   type DraftPhoto,
   type DraftPlace,
   type DraftPosition,
+  type DraftTexts,
 } from './issue-draft';
 
 const SAVE_DELAY_MS = 500;
@@ -56,6 +57,8 @@ type IssueDraftContextValue = {
 
   setPlace: (place: DraftPlace) => void;
   editFields: (change: Partial<DraftFields>) => void;
+  /** For another wording of the same text. Skips what is no longer as in `from`. */
+  replaceTexts: (from: Partial<DraftTexts>, to: Partial<DraftTexts>) => void;
   suggestAuthorities: (authorities: DraftAuthority[]) => void;
   editAuthorities: (authorities: DraftAuthority[]) => void;
 
@@ -359,6 +362,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         setPhotoPosition: (id, position) => dispatch({ type: 'photoLocated', id, position }),
         setPlace: (place) => dispatch({ type: 'placeSet', place }),
         editFields: (change) => dispatch({ type: 'fieldEdited', change }),
+        replaceTexts: (from, to) => dispatch({ type: 'textReplaced', from, to }),
         suggestAuthorities: (authorities) => dispatch({ type: 'authoritiesSuggested', authorities }),
         editAuthorities: (authorities) => dispatch({ type: 'authoritiesEdited', authorities }),
         // Saved at once: the app may be closed before the server answers.

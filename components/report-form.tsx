@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { EnhanceText } from '@/components/enhance-text';
 import { IssueFields } from '@/components/issue-fields';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
@@ -28,6 +29,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import type { useEnhanceText } from '@/hooks/use-enhance-text';
 import type { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import type { DraftFields, IssueDraft } from '@/store/issue-draft';
 import type { DraftGap, DraftGaps } from '@/utils/build-create-request';
@@ -46,6 +48,7 @@ type ReportFormProps = {
   draft: IssueDraft;
   errors: DraftGaps;
   suggestions: ReturnType<typeof useFollowSuggestions>;
+  enhancement: ReturnType<typeof useEnhanceText>;
   isAutofilling?: boolean;
   /** While it is being sent, nothing may change. */
   isLocked: boolean;
@@ -68,6 +71,7 @@ export function ReportForm({
   draft,
   errors,
   suggestions,
+  enhancement,
   isAutofilling = false,
   isLocked,
   onFieldsChange,
@@ -153,7 +157,9 @@ export function ReportForm({
                 onFieldLayout={(name, y) => {
                   positions.current[name] = y;
                 }}
-              />
+              >
+                <EnhanceText enhancement={enhancement} isAutofilling={isAutofilling} />
+              </IssueFields>
             </View>
 
             <View

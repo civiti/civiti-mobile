@@ -252,7 +252,7 @@ export default function SettingsScreen() {
           <ThemedText type="h3">{Localization.settings.aiSection}</ThemedText>
           <View style={[styles.card, { backgroundColor: surfaceColor, borderColor }]}>
             <Toggle
-              label={Localization.settings.aiPhotos}
+              label={Localization.settings.aiReports}
               value={allowsAi}
               onValueChange={handleAi}
             />

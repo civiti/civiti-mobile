@@ -17,11 +17,11 @@ import NewIssueLayout from '@/app/new-issue/_layout';
 import AuthoritiesScreen from '@/app/new-issue/authorities';
 import DetailsScreen from '@/app/new-issue/details';
 import { Localization } from '@/constants/localization';
-import { AI_PHOTO_CONSENT_KEY } from '@/constants/storage-keys';
+import { AI_CONSENT_KEY } from '@/constants/storage-keys';
 import { getSuggestedAuthorities } from '@/services/authorities';
 import { autofillFromPhotos } from '@/services/autofill';
 import { ApiError, AuthError, NetworkError } from '@/services/errors';
-import { createIssue } from '@/services/issues';
+import { createIssue, enhanceText } from '@/services/issues';
 import {
   EMPTY_DRAFT,
   parseDraft,
@@ -32,13 +32,14 @@ import {
 import { useIssueDraft } from '@/store/issue-draft-context';
 import type { SuggestedAuthorityResponse } from '@/types/authorities';
 import type { AutofillResponse } from '@/types/autofill';
+import type { EnhanceTextResponse } from '@/types/issues';
 import { setAiConsent } from '@/utils/ai-consent';
 import { uploadToStorage } from '@/utils/photo-upload';
 
 jest.mock('@/store/auth-context', () => ({
   useAuth: () => ({ user: { id: 'ana' }, loading: false }),
 }));
-jest.mock('@/services/issues', () => ({ createIssue: jest.fn() }));
+jest.mock('@/services/issues', () => ({ createIssue: jest.fn(), enhanceText: jest.fn() }));
 jest.mock('@/services/autofill', () => ({ autofillFromPhotos: jest.fn() }));
 jest.mock('@/services/authorities', () => ({
   getAuthorities: jest.fn(async () => []),
@@ -704,7 +705,7 @@ describe('autofill', () => {
   });
 
   it('offers nothing while the question about consent is still open', async () => {
-    await AsyncStorage.removeItem(`${AI_PHOTO_CONSENT_KEY}/ana`);
+    await AsyncStorage.removeItem(`${AI_CONSENT_KEY}/ana`);
     await open(unread);
     await waitFor(() => expect(alert).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: text.autofill })).toBeNull();
@@ -831,6 +832,224 @@ describe('autofill', () => {
     await open({ ...finished, autofill });
     await screen.findByText('Primăria S4');
     expect(screen.queryByText(/pot fi recunoscute/)).toBeNull();
+  });
+});
+
+describe('improving the text', () => {
+  const written = 'Groapa de la trecere e tot mai mare.';
+  const improved: EnhanceTextResponse = {
+    enhancedDescription: 'Groapa de lângă trecere se adâncește de la o zi la alta.',
+    enhancedDesiredOutcome: null,
+    enhancedCommunityImpact: null,
+    usedOriginalText: false,
+    warning: null,
+    isRateLimited: false,
+  };
+  const improvedText = improved.enhancedDescription!;
+  const withDetails: IssueDraft = {
+    ...finished,
+    fields: { ...finished.fields, desiredOutcome: 'Asfaltare', communityImpact: 'Pietonii' },
+  };
+
+  const enhanceButton = () => screen.getByRole('button', { name: text.enhance });
+  const enhance = () => fireEvent.press(enhanceButton());
+  const getDescription = () => screen.getByLabelText(text.descriptionLabel).props.value;
+  async function openAndWrite(draft = finished) {
+    await open(draft);
+    await screen.findByText('Primăria S4');
+    await type(text.descriptionLabel, written);
+  }
+
+  beforeEach(() => {
+    jest.mocked(enhanceText).mockReset().mockResolvedValue(improved);
+  });
+
+  it('works on what the user edited, and sends neither the title nor the place', async () => {
+    await openAndWrite();
+    await enhance();
+    expect(await screen.findByDisplayValue(improvedText)).toBeOnTheScreen();
+    expect(screen.getByText(text.enhanced)).toBeOnTheScreen();
+    expect(jest.mocked(enhanceText).mock.calls.map(([request]) => request)).toEqual([
+      {
+        description: written,
+        desiredOutcome: null,
+        communityImpact: null,
+        category: 'Infrastructure',
+      },
+    ]);
+
+    await send();
+    await waitFor(() => expect(createIssue).toHaveBeenCalled());
+    expect(jest.mocked(createIssue).mock.calls[0][0].description).toBe(improvedText);
+  });
+
+  it('says so when it also changed the closed part, and keeps what came back empty or too long', async () => {
+    jest.mocked(enhanceText).mockResolvedValue({
+      ...improved,
+      enhancedDescription: 'a'.repeat(2001),
+      enhancedDesiredOutcome: 'Asfaltarea trecerii.',
+      enhancedCommunityImpact: ' ',
+    });
+    await openAndWrite(withDetails);
+    await enhance();
+    expect(await screen.findByText(text.enhancedWithDetails)).toBeOnTheScreen();
+    expect(getDescription()).toBe(written);
+    await fireEvent.press(screen.getByRole('button', { name: text.moreDetails }));
+    expect(screen.getByDisplayValue('Asfaltarea trecerii.')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('Pietonii')).toBeOnTheScreen();
+  });
+
+  it('can be taken back, until the user edits the new text', async () => {
+    await openAndWrite();
+    await enhance();
+    await fireEvent.press(await screen.findByRole('button', { name: text.undoEnhance }));
+    expect(getDescription()).toBe(written);
+    expect(screen.queryByText(text.enhanced)).toBeNull();
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+
+    await enhance();
+    await screen.findByDisplayValue(improvedText);
+    await type(text.descriptionLabel, `${improvedText} Ajutor!`);
+    expect(screen.queryByText(text.enhanced)).toBeNull();
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+  });
+
+  it('leads back to the text of the user also after the second time', async () => {
+    await openAndWrite();
+    await enhance();
+    await screen.findByDisplayValue(improvedText);
+    jest.mocked(enhanceText).mockResolvedValue({ ...improved, enhancedDescription: 'Și mai bine scris.' });
+    await enhance();
+    await screen.findByDisplayValue('Și mai bine scris.');
+    await fireEvent.press(screen.getByRole('button', { name: text.undoEnhance }));
+    expect(getDescription()).toBe(written);
+  });
+
+  it('never replaces what is typed in the meantime', async () => {
+    const answer = later<EnhanceTextResponse>();
+    jest.mocked(enhanceText).mockReturnValue(answer.promise);
+    await openAndWrite();
+    await enhance();
+    expect(await screen.findByRole('button', { name: text.enhancing })).toBeDisabled();
+    await type(text.descriptionLabel, `${written} Și mai adâncă.`);
+    await act(async () => answer.resolve(improved));
+    expect(getDescription()).toBe(`${written} Și mai adâncă.`);
+    expect(screen.queryByText(text.enhanced)).toBeNull();
+    expect(enhanceButton()).toBeEnabled();
+  });
+
+  it.each([
+    ['is over the limit', () => Promise.reject(new ApiError(429, 'slow')), Localization.errors.tooManyRequests],
+    ['has no connection', () => Promise.reject(new NetworkError()), text.enhanceFailed],
+    [
+      'gets its own text back',
+      async () => ({ ...improved, enhancedDescription: written, usedOriginalText: true }),
+      text.enhanceFailed,
+    ],
+  ])('says each time that it did not work when it %s', async (_, respond, message) => {
+    jest.mocked(enhanceText).mockImplementation(respond);
+    await openAndWrite();
+    for (const count of [1, 2]) {
+      await enhance();
+      expect(await screen.findByText(message)).toBeOnTheScreen();
+      await waitFor(() => expect(announce).toHaveBeenCalledTimes(count));
+      expect(announce).toHaveBeenLastCalledWith(message);
+    }
+    expect(getDescription()).toBe(written);
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('asks again after a no, and sends nothing without a yes', async () => {
+    await setAiConsent('ana', false);
+    await openAndWrite();
+    const answerWith = async (label: string) => {
+      const button = enhanceButton();
+      await act(async () => void fireEvent.press(button));
+      await waitFor(() => expect(alert).toHaveBeenCalled());
+      const buttons = alert.mock.lastCall?.[2] as AlertButton[];
+      await act(async () => buttons.find((b) => b.text === label)?.onPress?.());
+      alert.mockClear();
+    };
+    await answerWith(Localization.aiConsent.decline);
+    expect(enhanceText).not.toHaveBeenCalled();
+    expect(getDescription()).toBe(written);
+
+    await answerWith(Localization.aiConsent.accept);
+    expect(await screen.findByDisplayValue(improvedText)).toBeOnTheScreen();
+  });
+
+  it('changes nothing anymore once the user pressed send', async () => {
+    const upload = later<string>();
+    const answer = later<EnhanceTextResponse>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    jest.mocked(enhanceText).mockReturnValue(answer.promise);
+    await openAndWrite({ ...finished, photos: [photo('a', null)] });
+    await enhance();
+    await waitFor(() => expect(enhanceText).toHaveBeenCalled());
+    await send();
+    expect(jest.mocked(enhanceText).mock.calls[0][1]?.aborted).toBe(true);
+    await act(async () => answer.resolve(improved));
+    await act(async () => upload.resolve('https://x/late.jpg'));
+
+    await waitFor(() => expect(createIssue).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(createIssue).mock.calls[0][0].description).toBe(written);
+  });
+
+  it('calls off a report that waits for its photos', async () => {
+    const upload = later<string>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    await openAndWrite({ ...finished, photos: [photo('a', null)] });
+    await send();
+    await enhance();
+    await screen.findByDisplayValue(improvedText);
+    await act(async () => upload.resolve('https://x/late.jpg'));
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(createIssue).not.toHaveBeenCalled();
+  });
+
+  it('does not call it a failure when the user pressed send first', async () => {
+    jest.mocked(enhanceText).mockImplementation((_, signal) => {
+      const answer = later<EnhanceTextResponse>();
+      signal?.addEventListener('abort', () => answer.reject(new NetworkError()));
+      return answer.promise;
+    });
+    jest.mocked(uploadToStorage).mockReturnValue(new Promise(() => undefined));
+    await openAndWrite({ ...finished, photos: [photo('a', null)] });
+    await enhance();
+    await waitFor(() => expect(enhanceText).toHaveBeenCalled());
+    await send();
+    await screen.findByText(text.sendAfterUpload);
+    expect(screen.queryByText(text.enhanceFailed)).toBeNull();
+    expect(enhanceButton()).toBeEnabled();
+  });
+
+  it('ends when the screen is left', async () => {
+    jest.mocked(enhanceText).mockReturnValue(new Promise(() => undefined));
+    await openAndWrite();
+    await enhance();
+    await waitFor(() => expect(enhanceText).toHaveBeenCalled());
+    await act(() => router.back());
+    expect(jest.mocked(enhanceText).mock.calls[0][1]?.aborted).toBe(true);
+  });
+
+  it('is offered once there is enough text and the photos are read', async () => {
+    const answer = later<AutofillResponse>();
+    jest.mocked(autofillFromPhotos).mockReturnValue(answer.promise);
+    await open({ ...EMPTY_DRAFT, photos: [photo('a')], place });
+    await screen.findByText(text.autofilling);
+    await type(text.descriptionLabel, written);
+    expect(screen.queryByRole('button', { name: text.enhance })).toBeNull();
+    await act(async () => answer.reject(new NetworkError()));
+    await screen.findByText(text.autofillFailed);
+    await type(text.descriptionLabel, 'Groapă');
+    expect(screen.queryByRole('button', { name: text.enhance })).toBeNull();
+
+    await type(text.descriptionLabel, written);
+    await enhance();
+    await screen.findByDisplayValue(improvedText);
+    // Nobody chose a category yet.
+    expect(jest.mocked(enhanceText).mock.calls[0][0].category).toBe('Other');
   });
 });
 

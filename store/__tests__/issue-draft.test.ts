@@ -138,6 +138,48 @@ describe('autofill', () => {
   });
 });
 
+describe('another wording', () => {
+  const reword: DraftAction = {
+    type: 'textReplaced',
+    from: {
+      description: 'Mai multe mașini ocupă trotuarul.',
+      desiredOutcome: 'Eliberarea trotuarului.',
+    },
+    to: { description: 'Trotuarul este ocupat de mașini.', desiredOutcome: 'Trotuar liber.' },
+  };
+
+  it('leaves alone what the user typed in the meantime', () => {
+    const { fields } = run([
+      autofilled,
+      { type: 'fieldEdited', change: { description: 'Scriu încă' } },
+      reword,
+    ]);
+    expect(fields).toMatchObject({ description: 'Scriu încă', desiredOutcome: 'Trotuar liber.' });
+  });
+
+  it('does not change who wrote the text, nor what has to be checked', () => {
+    const before = run([
+      autofilled,
+      { type: 'fieldEdited', change: { desiredOutcome: 'Eliberarea trotuarului.' } },
+    ]);
+    const after = run([reword], before);
+    expect(after.fields.description).toBe('Trotuarul este ocupat de mașini.');
+    expect(after).toEqual({ ...before, fields: after.fields });
+    expect(after.autofill?.unsureFields).toEqual(['urgency', 'description']);
+  });
+
+  it('of a text of the AI goes with the photo, that of a text of the user stays', () => {
+    const draft = run([
+      { type: 'photoAdded', photo: photo('a') },
+      autofilled,
+      { type: 'fieldEdited', change: { desiredOutcome: 'Eliberarea trotuarului.' } },
+      reword,
+      { type: 'photoRemoved', id: 'a' },
+    ]);
+    expect(draft.fields).toEqual({ ...EMPTY_DRAFT.fields, desiredOutcome: 'Trotuar liber.' });
+  });
+});
+
 describe('photos that show no public problem', () => {
   const nothing: AutofillResponse = {
     ...response,

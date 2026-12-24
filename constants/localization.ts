@@ -460,6 +460,13 @@ export const Localization = {
     titlePlaceholder: 'De exemplu: Groapă în fața școlii',
     descriptionLabel: 'Descriere',
     descriptionPlaceholder: 'Spune pe scurt ce se întâmplă',
+    enhance: 'Îmbunătățește cu AI',
+    enhancing: 'Se îmbunătățește...',
+    enhanced: 'Text îmbunătățit de AI. Verifică și modifică ce vrei.',
+    enhancedWithDetails:
+      'Text îmbunătățit de AI, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
+    undoEnhance: 'Revino la textul dinainte',
+    enhanceFailed: 'Îmbunătățirea a eșuat. Încearcă din nou.',
     placeLabel: 'Loc',
     changePlace: 'Schimbă locul',
     authoritiesLabel: 'Autorități responsabile',
@@ -631,7 +638,7 @@ export const Localization = {
     accountSection: 'Cont',
     blockedUsersRow: 'Utilizatori blocați',
     aiSection: 'Asistență AI',
-    aiPhotos: 'Completează sesizările din fotografii, cu AI',
+    aiReports: 'Completează și îmbunătățește sesizările cu AI',
     legalSection: 'Legal',
     privacyPolicy: 'Politica de confidențialitate',
     termsOfService: 'Termeni și condiții',
@@ -646,11 +653,11 @@ export const Localization = {
     toggleFailed: 'Actualizarea setării a eșuat.',
   },
 
-  // Asked once, before the first photos go to the AI provider
+  // Asked once, before the first photos or texts go to the AI provider
   aiConsent: {
-    title: 'Completăm noi sesizarea?',
+    title: 'Folosești ajutorul AI?',
     message:
-      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Nu trimitem adresa sau numele tău.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
+      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },

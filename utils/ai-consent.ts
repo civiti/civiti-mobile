@@ -2,10 +2,10 @@ import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { Localization } from '@/constants/localization';
-import { AI_PHOTO_CONSENT_KEY } from '@/constants/storage-keys';
+import { AI_CONSENT_KEY } from '@/constants/storage-keys';
 
 // Kept per account: one person's choice must not count for the next one on the same phone.
-const keyFor = (userId: string) => `${AI_PHOTO_CONSENT_KEY}/${userId}`;
+const keyFor = (userId: string) => `${AI_CONSENT_KEY}/${userId}`;
 
 /** True or false once the person has chosen, null before. */
 export async function getAiConsent(userId: string): Promise<boolean | null> {
@@ -23,7 +23,7 @@ export async function setAiConsent(userId: string, isAllowed: boolean): Promise<
 }
 
 /**
- * Asks before the first photos go to the AI provider. Resolves to true once the
+ * Asks before the first photos or texts go to the AI provider. Resolves to true once the
  * person has agreed. A "no" is remembered too, and only asked again on request.
  */
 export async function ensureAiConsent(

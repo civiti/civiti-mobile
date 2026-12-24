@@ -12,6 +12,7 @@ import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
 import { useAnnouncement } from '@/hooks/use-announcement';
 import { useCreateIssue } from '@/hooks/use-create-issue';
+import { useEnhanceText } from '@/hooks/use-enhance-text';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { ApiError, AuthError } from '@/services/errors';
@@ -52,6 +53,7 @@ function DetailsForm() {
   const {
     draft,
     editFields,
+    replaceTexts,
     suggestAuthorities,
     isAutofilling,
     stopAutofill,
@@ -99,6 +101,12 @@ function DetailsForm() {
 
   const request = suggestions.isChoosing ? null : buildCreateRequest(draft);
   const canSend = request != null;
+
+  const enhancement = useEnhanceText({
+    fields: draft.fields,
+    onRequest: () => setIsSendRequested(false),
+    onReplace: replaceTexts,
+  });
 
   const isSent = useRef(false);
 
@@ -152,6 +160,7 @@ function DetailsForm() {
     }
     Keyboard.dismiss();
     stopAutofill();
+    enhancement.stop();
     retryUploads();
     setIsSendRequested(true);
   };
@@ -160,6 +169,10 @@ function DetailsForm() {
   const change = (fields: Partial<DraftFields>) => {
     setIsSendRequested(false);
     editFields(fields);
+  };
+  const requestAutofill = () => {
+    setIsSendRequested(false);
+    enhancement.stop();
   };
   const openAuthorities = () => {
     setIsSendRequested(false);
@@ -178,6 +191,7 @@ function DetailsForm() {
       draft={draft}
       errors={hasTriedToSend ? gaps : {}}
       suggestions={suggestions}
+      enhancement={enhancement}
       isAutofilling={isAutofilling}
       isLocked={isSending}
       onFieldsChange={change}
@@ -241,7 +255,7 @@ function DetailsForm() {
       }
     >
       <DetailsPhotos onChange={() => router.dismissTo('/new-issue')} />
-      <DetailsAutofill onRequest={() => setIsSendRequested(false)} />
+      <DetailsAutofill onRequest={requestAutofill} />
     </ReportForm>
   );
 }

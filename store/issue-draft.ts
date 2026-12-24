@@ -48,6 +48,9 @@ export type DraftFields = {
 
 export type DraftFieldName = keyof DraftFields;
 
+/** What the AI can reword on request. */
+export type DraftTexts = Pick<DraftFields, 'description' | 'desiredOutcome' | 'communityImpact'>;
+
 export type DraftAuthority = {
   /** Null for one the user typed. */
   authorityId: string | null;
@@ -99,6 +102,7 @@ export type DraftAction =
   | { type: 'photosRefused' }
   | { type: 'placeSet'; place: DraftPlace }
   | { type: 'fieldEdited'; change: Partial<DraftFields> }
+  | { type: 'textReplaced'; from: Partial<DraftTexts>; to: Partial<DraftTexts> }
   | { type: 'autofilled'; photoIds: string[]; response: AutofillResponse }
   | { type: 'autofillFailed'; photoIds: string[]; warning: string }
   | { type: 'autofillStopped'; photoIds: string[] }
@@ -211,6 +215,22 @@ function applyAutofill(
   };
 }
 
+/**
+ * Puts another wording in place of a text, but never over what was typed in the meantime.
+ * Who wrote the text stays as it was: a reworded text about a photo still goes with the
+ * photo, and one the AI was not sure of still has to be checked.
+ */
+function replaceTexts(
+  draft: IssueDraft,
+  from: Partial<DraftTexts>,
+  to: Partial<DraftTexts>,
+): IssueDraft {
+  const names = Object.keys(to) as (keyof DraftTexts)[];
+  const unchanged = names.filter((name) => draft.fields[name] === from[name]);
+  const change = Object.fromEntries(unchanged.map((name) => [name, to[name]]));
+  return { ...draft, fields: { ...draft.fields, ...change } };
+}
+
 /** Ends a run without an answer. What an earlier run filled in stays, with what it knew. */
 function endAutofill(
   draft: IssueDraft,
@@ -298,6 +318,8 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
         },
       };
     }
+    case 'textReplaced':
+      return replaceTexts(draft, action.from, action.to);
     case 'autofilled':
       return applyAutofill(draft, action.photoIds, action.response);
     case 'autofillFailed':

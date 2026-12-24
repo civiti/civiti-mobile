@@ -54,6 +54,7 @@ hooks/                        # One hook per data concern
   use-categories.ts           # useQuery: categories
   use-authorities.ts          # useQuery: filtered authorities
   use-create-issue.ts         # useMutation: send a new report
+  use-enhance-text.ts         # AI rewording of a report, with consent, stop and undo
   use-update-issue.ts         # useMutation: save an edited one
   use-suggested-authorities.ts # useQuery: authorities that fit the problem + keeps the draft in line
   use-place-search.ts         # useQuery: address search and the address at a point
@@ -119,7 +120,8 @@ Three screens for someone standing in the street: **camera → place → details
 - **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, that suggested authorities follow the sector and the category until the user chooses, and that a place and a text of the AI go away together with the photos they came from.
 - **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of a report that was abandoned earlier never leave the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends, if the user stays on that screen. An upload that stalls is given up after three minutes, so it ends as "failed" and can be repeated. A shorter limit would fail on slow connections.
 - **What was sent is what was on the screen.** "Trimite" stops the AI, and a change after the tap calls it off.
-- **Consent.** Photos go to the AI only after `ensureAiConsent()`. Without it, everything works by hand.
+- **Improving the text.** "Îmbunătățește cu AI" under the description rewords the description, the desired outcome and the community impact, in new reports and in edits (`useEnhanceText()`). It has its own action, `textReplaced`: it replaces a text only while it is still the one that was sent, and it does not change who wrote it, so a reworded text of the AI still goes away with its photos. "Revino la textul dinainte" is the same action the other way round.
+- **Consent.** Photos and texts go to the AI only after `ensureAiConsent()`. Without it, everything works by hand. The question promises that the name and the chosen place are not sent, so a request to the AI must not contain them. When it has to cover more, `AI_CONSENT_KEY` gets a new value, so that everyone is asked again.
 - **Lost connection or server error while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage. The mark is saved before the request goes out, so it survives closing the app. It comes off only when the report was clearly not taken: a 4xx answer except 408, or nobody signed in.
 - **No answer about the place.** The user can choose the sector and type the address. The choice goes as soon as the pin moves or the server answers.
 - **Screen readers.** Android reads a new message from `accessibilityLiveRegion`. iOS does not, so messages that matter also use `useAnnouncement()`.
@@ -224,9 +226,9 @@ react-native-maps        @gorhom/bottom-sheet      expo-font
 |---|---|---|---|
 | Issues List | `/(tabs)/` | `GetIssues`, `GetCategories` | No |
 | Issue Detail | `/issues/[id]` | `GetIssueById`, `GetIssueComments` | No (view) / Yes (actions) |
-| New Report | `/new-issue/*` | `/places/*`, `/issues/draft-from-photos`, `/authorities/suggested`, `GetAuthorities`, `CreateIssue` | Yes |
+| New Report | `/new-issue/*` | `/places/*`, `/issues/draft-from-photos`, `EnhanceText`, `/authorities/suggested`, `GetAuthorities`, `CreateIssue` | Yes |
 | My Issues | `/(tabs)/my-issues` | `GetUserIssues` | Yes |
-| Edit Issue | `/issues/[id]/edit` | `GetIssueById`, `/places/*`, `/authorities/suggested`, `GetAuthorities`, `UpdateUserIssue` | Yes |
+| Edit Issue | `/issues/[id]/edit` | `GetIssueById`, `EnhanceText`, `/places/*`, `/authorities/suggested`, `GetAuthorities`, `UpdateUserIssue` | Yes |
 | Profile | `/(tabs)/profile` | `GetUserProfile`, `GetUserGamification` | Yes |
 | Leaderboard | `/leaderboard` | `GetGamificationLeaderboard` | Yes |
 | Badges/Achievements | `/badges`, `/achievements` | `GetUserBadges`, `GetUserAchievements` | Yes |

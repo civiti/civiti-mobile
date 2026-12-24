@@ -13,12 +13,13 @@ import { Localization } from '@/constants/localization';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import { getAuthorities, getSuggestedAuthorities } from '@/services/authorities';
 import { ApiError, NetworkError } from '@/services/errors';
-import { getIssueById } from '@/services/issues';
+import { enhanceText, getIssueById } from '@/services/issues';
 import { getPlaceAt, suggestPlaces } from '@/services/places';
 import { updateUserIssue } from '@/services/user';
 import type { SuggestedAuthorityResponse } from '@/types/authorities';
-import type { IssueDetailResponse } from '@/types/issues';
+import type { EnhanceTextResponse, IssueDetailResponse } from '@/types/issues';
 import type { PlaceAtPoint } from '@/types/places';
+import { setAiConsent } from '@/utils/ai-consent';
 import { deleteFromStorage, uploadToStorage } from '@/utils/photo-upload';
 
 jest.mock('react-native-maps', () => ({
@@ -33,7 +34,7 @@ jest.mock('@/services/authorities', () => ({
 // expo-router's test tools replace reanimated with less than this needs.
 jest.mock('@/components/loading-skeleton', () => ({ SkeletonBlock: () => null }));
 jest.mock('@/store/auth-context', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
-jest.mock('@/services/issues', () => ({ getIssueById: jest.fn() }));
+jest.mock('@/services/issues', () => ({ getIssueById: jest.fn(), enhanceText: jest.fn() }));
 jest.mock('@/services/user', () => ({ updateUserIssue: jest.fn() }));
 jest.mock('@/utils/photo-upload', () => ({
   compressImage: jest.fn(async (uri: string) => uri),
@@ -299,6 +300,58 @@ it('can change everything else the report says', async () => {
     urgency: 'Urgent',
     desiredOutcome: null,
     communityImpact: 'Elevii',
+  });
+});
+
+describe('a text the AI improved', () => {
+  const improved: EnhanceTextResponse = {
+    enhancedDescription: 'Lângă trecere este o groapă adâncă.',
+    enhancedDesiredOutcome: 'Asfaltarea porțiunii.',
+    enhancedCommunityImpact: null,
+    usedOriginalText: false,
+    warning: null,
+    isRateLimited: false,
+  };
+  beforeEach(() => setAiConsent('user-1', true));
+  const enhance = () => fireEvent.press(screen.getByRole('button', { name: report.enhance }));
+
+  it('is a change that can be saved', async () => {
+    jest.mocked(enhanceText).mockResolvedValue(improved);
+    await open({ ...issue, status: 'Active' });
+    expect(saveButton()).toBeDisabled();
+    await enhance();
+    await screen.findByText(report.enhancedWithDetails);
+    expect(jest.mocked(enhanceText).mock.lastCall?.[0]).toEqual({
+      description: issue.description,
+      desiredOutcome: 'Asfaltare',
+      communityImpact: null,
+      category: 'Infrastructure',
+    });
+    await save();
+    lastAlertButton(text.save)?.onPress?.();
+
+    await expectClosed();
+    expect(sentRequest()).toEqual({
+      ...fullRequest,
+      description: 'Lângă trecere este o groapă adâncă.',
+      desiredOutcome: 'Asfaltarea porțiunii.',
+    });
+  });
+
+  it('comes too late behind the question whether to save', async () => {
+    let answer: (value: EnhanceTextResponse) => void = () => undefined;
+    jest.mocked(enhanceText).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open({ ...issue, status: 'Active' });
+    await typeTitle('Titlu nou');
+    await enhance();
+    await waitFor(() => expect(enhanceText).toHaveBeenCalled());
+    await save();
+    await act(async () => answer(improved));
+    expect(screen.getByDisplayValue(issue.description!)).toBeOnTheScreen();
+    lastAlertButton(text.save)?.onPress?.();
+
+    await expectClosed();
+    expect(sentRequest()).toEqual({ ...fullRequest, title: 'Titlu nou' });
   });
 });
 
