@@ -85,7 +85,7 @@ export type IssueDraft = {
   fields: DraftFields;
   /** Fields the user changed. Autofill never touches them. */
   editedFields: DraftFieldName[];
-  /** What the texts the AI reworded said before. Null once a text changed in another way. */
+  /** What the texts the AI reworded said before. Null once the user edited a text. */
   textsBefore: Partial<DraftTexts> | null;
   autofill: DraftAutofill | null;
   authorities: DraftAuthority[];
@@ -210,7 +210,7 @@ function applyAutofill(
   return {
     ...draft,
     fields,
-    textsBefore: null,
+    textsBefore: keepTextsBefore(draft, fields),
     ...(!draft.hasEditedAuthorities && NO_AUTHORITIES),
     autofill: {
       photoIds,
@@ -253,6 +253,18 @@ function replaceTexts(
   };
 }
 
+/** The way back for the texts that a change by the app leaves as they are. */
+function keepTextsBefore(
+  draft: IssueDraft,
+  fields: DraftFields,
+): Partial<DraftTexts> | null {
+  const kept = TEXT_NAMES.filter(
+    (name) => draft.textsBefore?.[name] != null && fields[name] === draft.fields[name],
+  );
+  if (kept.length === 0) return null;
+  return Object.fromEntries(kept.map((name) => [name, draft.textsBefore?.[name]]));
+}
+
 /** Ends a run without an answer. What an earlier run filled in stays, with what it knew. */
 function endAutofill(
   draft: IssueDraft,
@@ -278,14 +290,15 @@ function removePhoto(draft: IssueDraft, id: string): IssueDraft {
   const textPhotoIds = draft.autofill?.textPhotoIds ?? [];
   const isTextGone =
     photos.length === 0 || (textPhotoIds.length > 0 && !hasAnyPhoto(photos, textPhotoIds));
+  const fieldsWithoutText = { ...EMPTY_FIELDS, ...getEditedFields(draft) };
   const isPlaceGone =
     photos.length === 0 || (removed != null && isPlaceOutdated(draft, removed, photos));
   return {
     ...draft,
     photos,
     ...(isTextGone && {
-      fields: { ...EMPTY_FIELDS, ...getEditedFields(draft) },
-      textsBefore: null,
+      fields: fieldsWithoutText,
+      textsBefore: keepTextsBefore(draft, fieldsWithoutText),
       autofill: null,
     }),
     ...(isPlaceGone && NO_PLACE),

@@ -468,6 +468,7 @@ export const Localization = {
     undoEnhance: 'Revino la textul dinainte',
     enhanceUndone: 'Textul dinainte este înapoi.',
     enhanceFailed: 'Îmbunătățirea a eșuat. Încearcă din nou.',
+    enhanceUnchanged: 'Textul e deja clar, AI nu a schimbat nimic.',
     enhanceInterrupted: 'Ai modificat textul, așa că l-am lăsat cum e. Apasă din nou când ai terminat.',
     placeLabel: 'Loc',
     changePlace: 'Schimbă locul',

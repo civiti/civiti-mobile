@@ -191,6 +191,21 @@ describe('another wording', () => {
     expect(run([{ type: 'textRestored' }], after)).toEqual(before);
   });
 
+  it('keeps the way back to a text of the user when only the texts of the AI change', () => {
+    const own: DraftAction[] = [
+      { type: 'photoAdded', photo: photo('a') },
+      autofilled,
+      { type: 'fieldEdited', change: { description: 'Mai multe mașini ocupă trotuarul.' } },
+      reword,
+    ];
+    const before = { description: 'Mai multe mașini ocupă trotuarul.' };
+    expect(run(own).textsBefore).toHaveProperty('desiredOutcome');
+    expect(run([...own, { type: 'photoRemoved', id: 'a' }]).textsBefore).toEqual(before);
+    const readAgain = run([...own, autofilled]);
+    expect(readAgain.textsBefore).toEqual(before);
+    expect(run([{ type: 'textRestored' }], readAgain).fields.description).toBe(before.description);
+  });
+
   it.each<[string, DraftAction, boolean]>([
     ['the user edits a text', { type: 'fieldEdited', change: { communityImpact: 'Pietonii' } }, false],
     ['the photos are read again', autofilled, false],

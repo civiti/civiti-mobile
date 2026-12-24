@@ -41,9 +41,6 @@ export type ReportFormHandle = {
   showFirstGap: (gaps: DraftGaps) => void;
 };
 
-/** A small button, with a gap above and below. */
-const ROOM_BELOW_INPUT = 36 + 2 * Spacing.sm;
-
 type ReportFormProps = {
   ref: Ref<ReportFormHandle>;
   title: string;
@@ -108,14 +105,15 @@ export function ReportForm({
   const scrollOffset = useRef(0);
   const visibleHeight = useRef(0);
   // The keyboard takes the lower half of the list, often with the field that was
-  // tapped, and the description grows behind the button while it is written. The button
-  // below the description must stay in sight too.
+  // tapped, and the description grows behind the button while it is written. What is below
+  // the description must stay in sight too: a button, and why the AI stopped.
+  const roomBelowInput = useRef<number>(Spacing.lg);
   const showFocusedInput = () => {
     // Does not exist on web.
     const input = TextInput.State.currentlyFocusedInput?.();
     if (!input || !content.current) return;
     input.measureLayout(content.current, (_x, y, _width, height) => {
-      const showEnd = y + height + ROOM_BELOW_INPUT - visibleHeight.current;
+      const showEnd = y + height + roomBelowInput.current - visibleHeight.current;
       const showStart = y - Spacing.lg;
       const target = Math.min(showEnd, showStart);
       if (target > scrollOffset.current) {
@@ -165,7 +163,14 @@ export function ReportForm({
                   positions.current[name] = y;
                 }}
               >
-                <EnhanceText enhancement={enhancement} isAutofilling={isAutofilling} />
+                <EnhanceText
+                  enhancement={enhancement}
+                  isAutofilling={isAutofilling}
+                  onLayout={(event) => {
+                    roomBelowInput.current = event.nativeEvent.layout.height + 2 * Spacing.sm;
+                    showFocusedInput();
+                  }}
+                />
               </IssueFields>
             </View>
 

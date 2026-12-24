@@ -7,6 +7,7 @@ import {
   AccessibilityInfo,
   Alert,
   type AlertButton,
+  Keyboard,
   Platform,
   ScrollView,
   Text,
@@ -205,7 +206,8 @@ function tell(event: 'layout' | 'scroll' | 'contentSizeChange', label: string, n
   while (!view.props[name] && view.parent) view = view.parent;
   return fireEvent(view, event, { nativeEvent });
 }
-const layOut = (label: string, layout: { y: number }) => tell('layout', label, { layout });
+const layOut = (label: string, layout: { y?: number; height?: number }) =>
+  tell('layout', label, { layout });
 const getAuthorities = () => screen.getByLabelText(new RegExp(`^${text.authoritiesLabel}`));
 
 beforeEach(async () => {
@@ -569,7 +571,10 @@ it('keeps the field being typed in above the keyboard', async () => {
   await screen.findByText('Primăria S4');
 
   await tell('layout', text.autofilled, { layout: { height: 300 } });
-  // The end of the field, with room for the button below it, at the end of the 300 points that are left.
+  // The end of the field, with some room, at the end of the 300 points that are left.
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 316, animated: true });
+  // What is below the description has to be in sight too.
+  await layOut(text.enhance, { height: 36 });
   expect(scrollTo).toHaveBeenLastCalledWith({ y: 352, animated: true });
   await tell('scroll', text.autofilled, { contentOffset: { x: 0, y: 352 } });
 
@@ -586,7 +591,7 @@ it('keeps the field being typed in above the keyboard', async () => {
   // Nothing moves for someone who is already further down.
   await tell('scroll', text.autofilled, { contentOffset: { x: 0, y: 700 } });
   await tell('contentSizeChange', text.autofilled);
-  expect(scrollTo).toHaveBeenCalledTimes(3);
+  expect(scrollTo).toHaveBeenCalledTimes(4);
 });
 
 describe('what is missing', () => {
@@ -835,6 +840,43 @@ describe('autofill', () => {
   });
 });
 
+/** A field has the focus. iOS reports its corrected word before the keyboard is gone. */
+function holdKeyboard() {
+  let onHide: () => void = () => undefined;
+  const mocks = [
+    jest
+      .spyOn(TextInput.State, 'currentlyFocusedInput')
+      .mockReturnValue({ measureLayout: jest.fn() } as never),
+    jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined),
+    jest.spyOn(Keyboard, 'addListener').mockImplementation((_, listener) => {
+      onHide = listener as () => void;
+      return { remove: jest.fn() } as never;
+    }),
+  ];
+  return {
+    close: async () => {
+      await act(async () => onHide());
+      mocks.forEach((mock) => mock.mockRestore());
+    },
+  };
+}
+
+it('sends the last word as the keyboard corrected it, also while photos upload', async () => {
+  const upload = later<string>();
+  jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+  const keyboard = holdKeyboard();
+  await open({ ...finished, photos: [photo('a', null)] });
+  await screen.findByText('Primăria S4');
+  await send();
+  await type(text.descriptionLabel, 'Groapa e tot mai mare în fiecare zi.');
+  await keyboard.close();
+  await act(async () => upload.resolve('https://x/late.jpg'));
+  await waitFor(() => expect(createIssue).toHaveBeenCalledTimes(1));
+  expect(jest.mocked(createIssue).mock.calls[0][0].description).toBe(
+    'Groapa e tot mai mare în fiecare zi.',
+  );
+});
+
 describe('improving the text', () => {
   const written = 'Groapa de la trecere e tot mai mare.';
   const improved: EnhanceTextResponse = {
@@ -938,6 +980,36 @@ describe('improving the text', () => {
     expect(announce).toHaveBeenLastCalledWith(text.enhanceUndone);
   });
 
+  it('says nothing about it when the screen opens later', async () => {
+    await open({
+      ...finished,
+      fields: { ...finished.fields, description: improvedText },
+      textsBefore: { description: written },
+    });
+    expect(await screen.findByText(text.enhanced)).toBeOnTheScreen();
+    expect(announce).not.toHaveBeenCalledWith(text.enhanced);
+  });
+
+  it('works on the last word as the keyboard corrected it', async () => {
+    const keyboard = holdKeyboard();
+    await openAndWrite();
+    await enhance();
+    expect(enhanceText).not.toHaveBeenCalled();
+    await type(text.descriptionLabel, `${written} Și adâncă.`);
+    await keyboard.close();
+    expect(await screen.findByDisplayValue(improvedText)).toBeOnTheScreen();
+    expect(jest.mocked(enhanceText).mock.calls[0][0].description).toBe(`${written} Și adâncă.`);
+    expect(announce).not.toHaveBeenCalledWith(text.enhanceInterrupted);
+  });
+
+  it('says that a text was clear already', async () => {
+    jest.mocked(enhanceText).mockResolvedValue({ ...improved, enhancedDescription: written });
+    await openAndWrite();
+    await enhance();
+    expect(await screen.findByText(text.enhanceUnchanged)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+  });
+
   it('does not count a space at the end as another text', async () => {
     jest.mocked(enhanceText).mockResolvedValue({ ...improved, enhancedDesiredOutcome: 'Asfaltare' });
     await openAndWrite({
@@ -995,8 +1067,14 @@ describe('improving the text', () => {
     jest.mocked(enhanceText).mockResolvedValueOnce(improved);
     await enhance();
     await screen.findByText(text.enhanced);
+    announce.mockClear();
+    const answer = later<EnhanceTextResponse>();
+    jest.mocked(enhanceText).mockReturnValueOnce(answer.promise);
     await enhance();
+    await screen.findByText(text.enhancing);
+    await act(async () => answer.reject(new NetworkError()));
     await screen.findByText(text.enhanceFailed);
+    expect(announce.mock.calls).toEqual([[text.enhancing], [text.enhanceFailed]]);
     await fireEvent.press(screen.getByRole('button', { name: text.undoEnhance }));
     expect(screen.queryByText(text.enhanceFailed)).toBeNull();
   });

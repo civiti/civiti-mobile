@@ -1,6 +1,6 @@
 import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { DetailsAutofill } from '@/components/new-issue/details-autofill';
 import { DetailsPhotos } from '@/components/new-issue/details-photos';
@@ -19,6 +19,7 @@ import { ApiError, AuthError } from '@/services/errors';
 import type { DraftFields } from '@/store/issue-draft';
 import { useIssueDraft } from '@/store/issue-draft-context';
 import { buildCreateRequest, getDraftGaps } from '@/utils/build-create-request';
+import { closeKeyboard } from '@/utils/close-keyboard';
 import { getErrorMessage } from '@/utils/error-message';
 
 const text = Localization.newIssue;
@@ -153,17 +154,17 @@ function DetailsForm() {
     [finish],
   );
 
-  const send = () => {
+  const send = async () => {
     setHasTriedToSend(true);
     setFailure(null);
     if (Object.keys(gaps).length > 0) {
       form.current?.showFirstGap(gaps);
       return;
     }
-    Keyboard.dismiss();
     stopAutofill();
     enhancement.stop();
     retryUploads();
+    await closeKeyboard();
     setIsSendRequested(true);
   };
 
@@ -250,7 +251,7 @@ function DetailsForm() {
       button={
         <Button
           title={isWaitingForPhotos ? text.uploadingPhotos : text.send}
-          onPress={send}
+          onPress={() => void send()}
           disabled={isWaitingForPhotos}
           isLoading={isSending || (isSendRequested && !isUploading && suggestions.isChoosing)}
         />

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -14,18 +14,19 @@ type EnhanceTextProps = {
   enhancement: ReturnType<typeof useEnhanceText>;
   /** The AI is still writing the text itself. */
   isAutofilling: boolean;
+  onLayout: (event: LayoutChangeEvent) => void;
 };
 
 /** The button that has the AI reword the report, how that went, and the way back. */
-export function EnhanceText({ enhancement, isAutofilling }: EnhanceTextProps) {
+export function EnhanceText({ enhancement, isAutofilling, onLayout }: EnhanceTextProps) {
   const textSecondary = useThemeColor({}, 'textSecondary');
-  const { canEnhance, isEnhancing, note, canUndo, enhance, undo } = enhancement;
-  useAnnouncement(note);
+  const { canEnhance, isEnhancing, note, hasNews, canUndo, enhance, undo } = enhancement;
+  useAnnouncement(hasNews ? note : null);
 
   if (isAutofilling || (!canEnhance && !note)) return null;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={onLayout}>
       {canEnhance ? (
         <Button
           variant="secondary"
