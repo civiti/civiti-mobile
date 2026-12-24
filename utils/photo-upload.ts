@@ -10,8 +10,11 @@ export const BUCKET = 'issue-photos';
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB server-side limit
 const SMALL_FILE_THRESHOLD = 500 * 1024; // 500KB — skip recompression below this
 
-/** Per attempt. A connection that stalls never fails by itself. */
-const UPLOAD_TIMEOUT_MS = 60_000;
+/**
+ * A connection that stalls never fails by itself. A slow one needs this long: two photos
+ * at once at 100 kbit/s. After this time no new attempt starts, so the user can decide.
+ */
+const UPLOAD_TIMEOUT_MS = 180_000;
 const MAX_RETRIES = 3;
 const INITIAL_DELAY_MS = 1000;
 const MAX_DELAY_MS = 8000;
@@ -88,9 +91,11 @@ export async function uploadToStorage(
   }
 
   let lastError: unknown;
+  const startedAt = Date.now();
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) {
+      if (Date.now() - startedAt >= UPLOAD_TIMEOUT_MS) break;
       const delay = Math.min(INITIAL_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
@@ -127,15 +132,15 @@ export function extractStoragePath(url: string): string | null {
   return match ? match[1] : null;
 }
 
-/** Delete a photo from storage with retry. Best-effort — errors are logged. */
-export function deleteFromStorage(url: string): void {
+/** Delete a photo from storage with retry. Best-effort — errors are logged, it never rejects. */
+export async function deleteFromStorage(url: string): Promise<void> {
   const storagePath = extractStoragePath(url);
   if (!storagePath) {
     console.warn('[photo-upload] Could not extract storage path from URL:', url);
     return;
   }
 
-  void deleteWithRetry(storagePath);
+  await deleteWithRetry(storagePath);
 }
 
 async function deleteWithRetry(storagePath: string): Promise<void> {

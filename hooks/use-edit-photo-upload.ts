@@ -70,7 +70,7 @@ export function useEditPhotoUpload(
               unsentUrls.current.add(publicUrl);
               newUrls.push(publicUrl);
             } else {
-              deleteFromStorage(publicUrl);
+              void deleteFromStorage(publicUrl);
             }
           } catch (err) {
             console.warn('[edit-photo-upload] Upload failed for asset:', err);
@@ -145,7 +145,7 @@ export function useEditPhotoUpload(
   const removePhoto = useCallback(
     (url: string) => {
       setPhotoUrls((prev) => prev.filter((u) => u !== url));
-      if (unsentUrls.current.delete(url)) deleteFromStorage(url);
+      if (unsentUrls.current.delete(url)) void deleteFromStorage(url);
     },
     [setPhotoUrls],
   );
