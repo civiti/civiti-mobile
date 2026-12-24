@@ -14,7 +14,7 @@ import { useAnnouncement } from '@/hooks/use-announcement';
 import { useCreateIssue } from '@/hooks/use-create-issue';
 import { useFollowSuggestions } from '@/hooks/use-suggested-authorities';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { ApiError, AuthError, NetworkError } from '@/services/errors';
+import { ApiError, AuthError } from '@/services/errors';
 import type { DraftFields } from '@/store/issue-draft';
 import { useIssueDraft } from '@/store/issue-draft-context';
 import { buildCreateRequest, getDraftGaps } from '@/utils/build-create-request';
@@ -24,9 +24,13 @@ const text = Localization.newIssue;
 
 const UNSURE_FAILURE = { message: text.sendUnsure, isUnsure: true };
 
-/** The server answered that it did not take the report. After a timeout it may have. */
+/**
+ * The report was clearly not taken: the server said so, or it never went out because
+ * nobody is signed in. After anything else it may have arrived.
+ */
 const isRefusal = (error: Error) =>
-  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408;
+  error instanceof AuthError ||
+  (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408);
 
 export default function DetailsScreen() {
   const { draft, isLoading } = useIssueDraft();
@@ -119,9 +123,9 @@ function DetailsForm() {
           return;
         }
         setFailure(
-          error instanceof NetworkError
-            ? UNSURE_FAILURE
-            : { message: getErrorMessage(error, text.sendFailed), isUnsure: false },
+          isRefusal(error)
+            ? { message: getErrorMessage(error, text.sendFailed), isUnsure: false }
+            : UNSURE_FAILURE,
         );
       },
     });
@@ -237,7 +241,7 @@ function DetailsForm() {
       }
     >
       <DetailsPhotos onChange={() => router.dismissTo('/new-issue')} />
-      <DetailsAutofill />
+      <DetailsAutofill onRequest={() => setIsSendRequested(false)} />
     </ReportForm>
   );
 }

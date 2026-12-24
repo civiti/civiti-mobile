@@ -18,17 +18,25 @@ function getNote(autofill: DraftAutofill | null): string | null {
   if (!autofill) return null;
   const { isCivicIssue, status, warning, filledFields } = autofill;
   if (isCivicIssue === false) return text.notCivic;
-  if (status === 'stopped') return null;
-  if (warning) return warning;
-  if (status === 'failed') return text.autofillFailed;
+
+  // What an earlier run wrote stays, so that has to be said also when a later one did not end.
+  const hasWritten = filledFields.some((name) => name !== 'category');
+  if (status === 'stopped' && !hasWritten) return null;
+  if (status === 'failed' && !hasWritten) return warning ?? text.autofillFailed;
   // The user had written everything already.
   if (filledFields.length === 0) return null;
   const hasFilledExtra = EXTRA_FIELDS.some((name) => filledFields.includes(name));
-  return hasFilledExtra ? text.autofilledWithDetails : text.autofilled;
+  const filled = hasFilledExtra ? text.autofilledWithDetails : text.autofilled;
+  return status === 'failed' ? `${filled} ${text.autofillAgainFailed}` : filled;
 }
 
+type DetailsAutofillProps = {
+  /** The user asked for a new text, also when the question about consent still comes first. */
+  onRequest: () => void;
+};
+
 /** Has the AI fill in the report when the screen opens, and says how it went. */
-export function DetailsAutofill() {
+export function DetailsAutofill({ onRequest }: DetailsAutofillProps) {
   const textSecondary = useThemeColor({}, 'textSecondary');
   const accent = useThemeColor({}, 'accent');
   const { draft, isAutofilling, autofill, stopAutofill } = useIssueDraft();
@@ -83,7 +91,10 @@ export function DetailsAutofill() {
           title={text.autofill}
           hitSlop={Spacing.xs}
           style={styles.fillButton}
-          onPress={() => void autofill({ isRequested: true })}
+          onPress={() => {
+            onRequest();
+            void autofill({ isRequested: true });
+          }}
         />
       ) : null}
     </View>

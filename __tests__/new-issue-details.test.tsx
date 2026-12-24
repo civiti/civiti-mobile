@@ -75,6 +75,7 @@ const place = {
 };
 const readBefore: DraftAutofill = {
   photoIds: ['a'],
+  textPhotoIds: ['a'],
   status: 'done',
   isCivicIssue: true,
   problemType: 'pothole',
@@ -366,6 +367,21 @@ describe('sending', () => {
     expect(createIssue).not.toHaveBeenCalled();
   });
 
+  it('does not send behind the question about consent', async () => {
+    await setAiConsent('ana', false);
+    const upload = later<string>();
+    jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
+    await open({ ...finished, photos: [photo('a', null)], autofill: null });
+    await screen.findByText('Primăria S4');
+    await send();
+    const button = screen.getByRole('button', { name: text.autofill });
+    await act(async () => void fireEvent.press(button));
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    await act(async () => upload.resolve('https://x/late.jpg'));
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(createIssue).not.toHaveBeenCalled();
+  });
+
   it('gives the button back when a photo does not upload after all', async () => {
     const upload = later<string>();
     jest.mocked(uploadToStorage).mockReturnValue(upload.promise);
@@ -393,7 +409,9 @@ describe('sending', () => {
 
   it.each([
     ['a dropped connection', new NetworkError(), text.sendUnsure],
-    ['an unknown error', new ApiError(500, 'boom'), text.sendFailed],
+    // A proxy can answer like this although the server took the report.
+    ['a broken server', new ApiError(502, 'boom'), text.sendUnsure],
+    ['a refusal without a known reason', new ApiError(418, 'no'), text.sendFailed],
     ['a known error', new ApiError(429, 'slow'), Localization.errors.tooManyRequests],
   ])('keeps the report after %s and explains it', async (_, error, message) => {
     jest.mocked(createIssue).mockRejectedValueOnce(error);
@@ -448,6 +466,7 @@ describe('sending', () => {
     ['waited too long', new ApiError(408, 'timeout'), true],
     ['broke down', new ApiError(500, 'boom'), true],
     ['was not reached', new NetworkError(), true],
+    ['was not asked, as nobody is signed in', new AuthError(), false],
   ])('knows whether a report may exist after the server %s', async (_, error, mayExist) => {
     jest.mocked(createIssue).mockRejectedValue(error);
     await open(finished);
@@ -486,7 +505,7 @@ describe('a screen reader', () => {
   const notes = () => announce.mock.calls.map(([note]) => note);
 
   it('hears on an iPhone why the report was not sent, each time', async () => {
-    jest.mocked(createIssue).mockRejectedValue(new ApiError(500, 'boom'));
+    jest.mocked(createIssue).mockRejectedValue(new ApiError(418, 'no'));
     await open(finished);
     await screen.findByText('Primăria S4');
     expect(notes()).toEqual([]);
@@ -528,7 +547,7 @@ describe('a screen reader', () => {
 
   it('hears it once on Android, from the text itself', async () => {
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
-    jest.mocked(createIssue).mockRejectedValue(new ApiError(500, 'boom'));
+    jest.mocked(createIssue).mockRejectedValue(new ApiError(418, 'no'));
     await open(finished);
     await screen.findByText('Primăria S4');
     await send();
@@ -707,6 +726,30 @@ describe('autofill', () => {
     jest.mocked(autofillFromPhotos).mockResolvedValue({ ...response, ...filled });
     await open(unread);
     expect(await screen.findByText(note)).toBeOnTheScreen();
+  });
+
+  describe('says that a text is from the AI although a later reading', () => {
+    // The photos of the draft are not the ones that were read.
+    const readForOthers = {
+      ...finished,
+      photos: [photo('a'), photo('b')],
+      autofill: { ...readBefore, filledFields: [...readBefore.filledFields, 'urgency' as const] },
+    };
+
+    it('was stopped', async () => {
+      jest.mocked(autofillFromPhotos).mockReturnValue(new Promise(() => undefined));
+      await open(readForOthers);
+      await fireEvent.press(await screen.findByRole('button', { name: text.writeMyself }));
+      expect(screen.getByText(text.autofilledWithDetails)).toBeOnTheScreen();
+    });
+
+    it('failed', async () => {
+      jest.mocked(autofillFromPhotos).mockRejectedValue(new NetworkError());
+      await open(readForOthers);
+      const note = `${text.autofilledWithDetails} ${text.autofillAgainFailed}`;
+      expect(await screen.findByText(note)).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: text.autofill })).toBeOnTheScreen();
+    });
   });
 
   it('does not claim to have written an empty report, and can be tried again', async () => {

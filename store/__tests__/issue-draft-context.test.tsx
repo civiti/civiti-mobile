@@ -114,6 +114,33 @@ it('keeps a saved draft that could not be read, until there is a new one', async
   expect(await AsyncStorage.getItem(KEY)).toBeNull();
 });
 
+describe('a deleted photo', () => {
+  const saved = async () =>
+    parseDraft(await AsyncStorage.getItem(KEY))?.photos.map((photo) => photo.id);
+
+  it('is gone from the saved draft at once, in case the app is closed', async () => {
+    const { result } = await open(['a', 'b']);
+    await act(async () => result.current.removePhoto(result.current.draft.photos[0]));
+    expect(await saved()).toEqual(['b']);
+    await act(async () => result.current.discard());
+    expect(await saved()).toBeUndefined();
+  });
+
+  it('does not come back as a text of the AI that was still reading it', async () => {
+    await setAiConsent('ana', true);
+    let finish: (value: typeof response) => void = () => undefined;
+    jest.mocked(autofillFromPhotos).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { result } = await open(['a']);
+    await act(async () => result.current.autofill());
+    await waitFor(() => expect(autofillFromPhotos).toHaveBeenCalled());
+    await act(async () => result.current.removePhoto(result.current.draft.photos[0]));
+    expect(result.current.isAutofilling).toBe(false);
+    await act(() => result.current.addPhoto(SHOT));
+    await act(async () => finish(response));
+    expect(result.current.draft).toMatchObject({ autofill: null, fields: EMPTY_DRAFT.fields });
+  });
+});
+
 describe('the draft of a deleted account', () => {
   it('goes with its photos', async () => {
     await AsyncStorage.setItem(
@@ -123,6 +150,26 @@ describe('the draft of a deleted account', () => {
     await deleteSavedDraft('ana');
     expect(jest.mocked(deleteDraftPhoto).mock.calls.map(([photo]) => photo.id)).toEqual(['a', 'b']);
     expect(await AsyncStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('goes from storage too, except for photos a report may have', async () => {
+    const photos = [
+      newPhoto('a'),
+      { ...newPhoto('b'), uploadedUrl: 'https://storage/b' },
+      { ...newPhoto('c'), uploadedUrl: 'https://storage/c', isSent: true },
+    ];
+    await AsyncStorage.setItem(KEY, serializeDraft({ ...EMPTY_DRAFT, photos }));
+    // Signing out comes next and must wait for this, but not forever.
+    jest.useFakeTimers();
+    jest.mocked(deleteFromStorage).mockReturnValueOnce(new Promise(() => undefined));
+    const onDone = jest.fn();
+    void deleteSavedDraft('ana').then(onDone);
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(jest.mocked(deleteFromStorage).mock.calls).toEqual([['https://storage/b']]);
+    expect(onDone).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(onDone).toHaveBeenCalled();
+    jest.useRealTimers();
   });
 
   it('never stands in the way when it can not be read', async () => {

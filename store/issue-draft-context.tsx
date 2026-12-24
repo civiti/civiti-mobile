@@ -9,6 +9,7 @@ import { ApiError } from '@/services/errors';
 import { autofillFromPhotos } from '@/services/autofill';
 import { ensureAiConsent } from '@/utils/ai-consent';
 import { deleteFromStorage, uploadToStorage } from '@/utils/photo-upload';
+import { withTimeout } from '@/utils/with-timeout';
 import {
   deleteDraftPhoto,
   getDraftPhotoUri,
@@ -20,6 +21,7 @@ import {
   EMPTY_DRAFT,
   parseDraft,
   draftReducer,
+  hasAnyPhoto,
   serializeDraft,
   type DraftAction,
   type DraftAuthority,
@@ -31,6 +33,7 @@ import {
 } from './issue-draft';
 
 const SAVE_DELAY_MS = 500;
+const MAX_CLEANUP_MS = 5_000;
 const PARALLEL_UPLOADS = 2;
 
 export type UploadState = 'waiting' | 'uploading' | 'failed' | 'done';
@@ -85,21 +88,24 @@ type IssueDraftContextValue = {
 const IssueDraftContext = createContext<IssueDraftContextValue | null>(null);
 
 /** Only for photos that no report on the server can have. */
-function deleteUpload({ uploadedUrl, isSent }: DraftPhoto): void {
-  if (uploadedUrl && !isSent) deleteFromStorage(uploadedUrl);
+async function deleteUpload({ uploadedUrl, isSent }: DraftPhoto): Promise<void> {
+  if (uploadedUrl && !isSent) await deleteFromStorage(uploadedUrl);
 }
 
 const getStorageKey = (userId: string) => `${ISSUE_DRAFT_KEY}/${userId}`;
 
 /**
- * Deletes what the flow keeps on the phone for an account that no longer exists: nobody
- * can open that draft again. Never rejects, it must not stop the user from signing out.
+ * Deletes the draft of an account that no longer exists: nobody can open it again. Call it
+ * before signing out, which takes away the right to delete the photos already uploaded.
+ * Never rejects, it must not stop the user from signing out.
  */
 export async function deleteSavedDraft(userId: string): Promise<void> {
   const storageKey = getStorageKey(userId);
   try {
-    parseDraft(await AsyncStorage.getItem(storageKey))?.photos.forEach(deleteDraftPhoto);
+    const photos = parseDraft(await AsyncStorage.getItem(storageKey))?.photos ?? [];
+    photos.forEach(deleteDraftPhoto);
     await AsyncStorage.removeItem(storageKey);
+    await withTimeout(Promise.all(photos.map(deleteUpload)), MAX_CLEANUP_MS);
   } catch (err) {
     console.warn('[new-issue] Deleting the saved draft failed:', err);
   }
@@ -202,15 +208,6 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
     [dispatch],
   );
 
-  const removePhoto = useCallback(
-    (photo: DraftPhoto) => {
-      dispatch({ type: 'photoRemoved', id: photo.id });
-      deleteDraftPhoto(photo);
-      deleteUpload(photo);
-    },
-    [dispatch],
-  );
-
   // ─── AI ───────────────────────────────────────────────────────
 
   const [isAutofilling, setIsAutofilling] = useState(false);
@@ -221,6 +218,21 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
     running.current = null;
     setIsAutofilling(false);
   }, []);
+
+  const removePhoto = useCallback(
+    (photo: DraftPhoto) => {
+      dispatch({ type: 'photoRemoved', id: photo.id });
+      // At once, so that a saved draft never has a photo that is deleted already.
+      save(latest.current);
+      // A text about photos that are all gone helps nobody.
+      if (running.current && !hasAnyPhoto(latest.current.photos, running.current.photoIds)) {
+        stopReading();
+      }
+      deleteDraftPhoto(photo);
+      void deleteUpload(photo);
+    },
+    [dispatch, save, stopReading],
+  );
 
   const stopAutofill = useCallback(() => {
     if (!running.current) return;
@@ -290,7 +302,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         if (isOpen.current && latest.current.photos.some(({ id }) => id === photo.id)) {
           dispatch({ type: 'photoUploaded', id: photo.id, url });
         } else {
-          deleteFromStorage(url);
+          void deleteFromStorage(url);
         }
         setUploads(({ [photo.id]: _, ...others }) => others);
       } catch (err) {
@@ -328,13 +340,16 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
   const finish = useCallback(() => {
     stopReading();
     setIsUploadAllowed(false);
-    latest.current.photos.forEach(deleteDraftPhoto);
+    const { photos } = latest.current;
     dispatch({ type: 'cleared' });
-  }, [dispatch, stopReading]);
+    save(latest.current);
+    photos.forEach(deleteDraftPhoto);
+  }, [dispatch, save, stopReading]);
 
   const discard = useCallback(() => {
-    latest.current.photos.forEach(deleteUpload);
+    const { photos } = latest.current;
     finish();
+    photos.forEach((photo) => void deleteUpload(photo));
   }, [finish]);
 
   // These never change, so an effect can depend on them.

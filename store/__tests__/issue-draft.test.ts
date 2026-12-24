@@ -175,7 +175,9 @@ describe('what the AI filled in', () => {
     const vague = { ...response, title: null, description: null };
     const read: DraftAction = { type: 'autofilled', photoIds: ['a'], response: vague };
     expect(run([read]).autofill).toMatchObject({ status: 'failed', licensePlatesVisible: true });
-    expect(run([read]).fields.category).toBe('Transportation');
+    // Someone who reads that nothing was written does not look into the closed part.
+    expect(run([read]).fields).toEqual({ ...EMPTY_DRAFT.fields, category: 'Transportation' });
+    expect(run([read]).autofill?.filledFields).toEqual(['category']);
 
     const written = run([{ type: 'fieldEdited', change: { title: 'Titlul meu' } }, read]);
     expect(written.autofill?.status).toBe('done');
@@ -256,7 +258,7 @@ describe('authorities', () => {
     const chosen = run([
       { type: 'photoAdded', photo: photo('a') },
       { type: 'photoAdded', photo: photo('b') },
-      autofilled,
+      { ...autofilled, photoIds: ['a', 'b'] },
       { type: 'fieldEdited', change: { title: 'Titlul meu' } },
       { type: 'placeSet', place },
       { type: 'authoritiesEdited', authorities: [cityHall] },
@@ -270,6 +272,41 @@ describe('authorities', () => {
     expect(none.fields).toEqual({ ...EMPTY_DRAFT.fields, title: 'Titlul meu' });
     expect(none.autofill).toBeNull();
   });
+});
+
+describe('when none of the photos the AI wrote about is left', () => {
+  const written = run([
+    { type: 'photoAdded', photo: photo('a') },
+    autofilled,
+    { type: 'fieldEdited', change: { title: 'Titlul meu' } },
+    { type: 'photoAdded', photo: photo('b') },
+  ]);
+  const deleteOld: DraftAction = { type: 'photoRemoved', id: 'a' };
+
+  it('its text goes, but not the text of the user', () => {
+    const draft = run([deleteOld], written);
+    expect(draft.fields).toEqual({ ...EMPTY_DRAFT.fields, title: 'Titlul meu' });
+    expect(draft.autofill).toBeNull();
+  });
+
+  it.each([
+    { type: 'autofillFailed', photoIds: ['a', 'b'], warning: 'Scrie tu.' },
+    { type: 'autofillStopped', photoIds: ['a', 'b'] },
+  ] satisfies DraftAction[])('its text goes also after a later run did not end: $type', (ended) => {
+    const draft = run([ended, deleteOld], written);
+    expect(draft.fields.description).toBe('');
+    expect(draft.autofill).toBeNull();
+  });
+});
+
+it('remembers that the user stopped the AI, whichever photo is deleted', () => {
+  const draft = run([
+    { type: 'photoAdded', photo: photo('a') },
+    { type: 'photoAdded', photo: photo('b') },
+    { type: 'autofillStopped', photoIds: ['a'] },
+    { type: 'photoRemoved', id: 'b' },
+  ]);
+  expect(draft.autofill).toMatchObject({ status: 'stopped', photoIds: ['a'] });
 });
 
 describe('the place of a photo that is deleted', () => {
@@ -296,9 +333,14 @@ describe('the place of a photo that is deleted', () => {
     });
   });
 
-  it('stays while a remaining photo may belong to it', () => {
+  it('goes too while it is not known yet where the others were taken', () => {
+    expect(afterDeleting(at(44.43), null).place).toBeNull();
+    expect(afterDeleting(at(44.43), at(44.41), null).place).toBeNull();
+  });
+
+  it('stays while a remaining photo belongs to it', () => {
     expect(afterDeleting(at(44.43), at(44.41), at(44.4305)).place).toEqual(place);
-    expect(afterDeleting(at(44.43), at(44.41), null).place).toEqual(place);
+    expect(afterDeleting(at(44.43), null, at(44.4305)).place).toEqual(place);
   });
 
   it('stays when it was chosen far from all photos', () => {

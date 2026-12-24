@@ -59,6 +59,9 @@ it('deletes the account, then clears this phone', async () => {
   expect(clearStoredPushToken).toHaveBeenCalled();
   expect(deleteSavedDraft).toHaveBeenCalledWith('ana');
   expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  // Deleting the uploaded photos of the draft needs the session.
+  const [draftOrder] = jest.mocked(deleteSavedDraft).mock.invocationCallOrder;
+  expect(draftOrder).toBeLessThan(mockSignOut.mock.invocationCallOrder[0]);
 });
 
 it('keeps notifications, the session and the unfinished report when the deletion fails', async () => {

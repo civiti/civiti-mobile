@@ -56,8 +56,10 @@ export type DraftAuthority = {
 };
 
 export type DraftAutofill = {
-  /** The photos it was made from. With other photos it is out of date. */
+  /** The photos of the last run, however it ended. With other photos it is out of date. */
   photoIds: string[];
+  /** The photos the text is about. An earlier run than the last one may have written it. */
+  textPhotoIds: string[];
   /** 'stopped' when the user preferred to write. */
   status: 'done' | 'failed' | 'stopped';
   isCivicIssue: boolean | null;
@@ -132,6 +134,7 @@ const NO_AUTHORITIES = {
 const NO_PLACE = { place: null, ...NO_AUTHORITIES } satisfies Partial<IssueDraft>;
 
 const NOTHING_FOUND: Omit<DraftAutofill, 'photoIds' | 'status'> = {
+  textPhotoIds: [],
   isCivicIssue: null,
   problemType: null,
   category: null,
@@ -165,11 +168,14 @@ function applyAutofill(
   }
 
   const { isCivicIssue, confidence, privacy, warning } = response;
-  // Without a public problem the server still sends a kind and an urgency. They mean nothing.
-  const answer =
-    isCivicIssue === false
-      ? { ...response, problemType: null, category: null, urgency: null }
-      : response;
+  const isWithoutText = response.title == null && response.description == null;
+  const answer: AutofillResponse = {
+    ...response,
+    // Without a public problem the server still sends a kind and an urgency. They mean nothing.
+    ...(isCivicIssue === false && { problemType: null, category: null, urgency: null }),
+    // The user is told that nothing was written, so nothing may hide in the closed part.
+    ...(isWithoutText && { urgency: null, desiredOutcome: null, communityImpact: null }),
+  };
   const fields: DraftFields = {
     category: answer.category,
     urgency: answer.urgency ?? EMPTY_FIELDS.urgency,
@@ -190,6 +196,7 @@ function applyAutofill(
     ...(!draft.hasEditedAuthorities && NO_AUTHORITIES),
     autofill: {
       photoIds,
+      textPhotoIds: photoIds,
       status: hasText || isCivicIssue === false ? 'done' : 'failed',
       isCivicIssue,
       problemType: answer.problemType,
@@ -214,23 +221,32 @@ function endAutofill(
   return { ...draft, autofill: { ...(draft.autofill ?? NOTHING_FOUND), photoIds, status, warning } };
 }
 
-/** The place belonged to the removed photo, and those that stay were taken elsewhere. */
+/** The place belonged to the removed photo, and none that stays is known to be from there. */
 function isPlaceOutdated({ place }: IssueDraft, removed: DraftPhoto, kept: DraftPhoto[]): boolean {
   if (!place) return false;
   const isHere = ({ position }: DraftPhoto) =>
     position && getDistanceMeters(position, place) <= MAX_PHOTO_SPREAD_METERS;
-  return Boolean(isHere(removed)) && kept.every((photo) => photo.position && !isHere(photo));
+  return Boolean(isHere(removed)) && !kept.some(isHere);
 }
 
 function removePhoto(draft: IssueDraft, id: string): IssueDraft {
   const photos = draft.photos.filter((photo) => photo.id !== id);
-  if (photos.length === 0) {
-    // The next photos may show another problem somewhere else.
-    const fields = { ...EMPTY_FIELDS, ...getEditedFields(draft) };
-    return { ...draft, photos, fields, autofill: null, ...NO_PLACE };
-  }
   const removed = draft.photos.find((photo) => photo.id === id);
-  return { ...draft, photos, ...(removed && isPlaceOutdated(draft, removed, photos) && NO_PLACE) };
+  // Other photos may show another problem somewhere else.
+  const textPhotoIds = draft.autofill?.textPhotoIds ?? [];
+  const isTextGone =
+    photos.length === 0 || (textPhotoIds.length > 0 && !hasAnyPhoto(photos, textPhotoIds));
+  const isPlaceGone =
+    photos.length === 0 || (removed != null && isPlaceOutdated(draft, removed, photos));
+  return {
+    ...draft,
+    photos,
+    ...(isTextGone && {
+      fields: { ...EMPTY_FIELDS, ...getEditedFields(draft) },
+      autofill: null,
+    }),
+    ...(isPlaceGone && NO_PLACE),
+  };
 }
 
 const markPhotos = (draft: IssueDraft, isSent: boolean): IssueDraft => ({
@@ -296,6 +312,9 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
 }
 
 // ─── Questions about a draft ────────────────────────────────────
+
+export const hasAnyPhoto = (photos: DraftPhoto[], ids: string[]): boolean =>
+  photos.some(({ id }) => ids.includes(id));
 
 /** Whether a position is good enough to put the pin there. */
 export const isPrecise = ({ accuracy }: Pick<DraftPosition, 'accuracy'>): boolean =>

@@ -436,6 +436,7 @@ export const Localization = {
       'Completat de AI din fotografiile tale, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
     autofill: 'Completează din fotografii',
     autofillFailed: 'Nu am putut completa automat. Scrie tu câteva cuvinte.',
+    autofillAgainFailed: 'Noua încercare nu a reușit.',
     autofillLimit: 'Ai folosit completarea automată de prea multe ori. Poți scrie tu mai departe.',
     checkField: 'Verifică',
     notCivic:
@@ -493,7 +494,7 @@ export const Localization = {
     send: 'Trimite',
     uploadingPhotos: 'Se încarcă fotografiile...',
     sendAfterUpload:
-      'Rămâi pe acest ecran. Problema pleacă imediat ce se încarcă fotografiile.',
+      'Rămâi pe acest ecran. Trimitem problema imediat ce se încarcă fotografiile.',
     uploadFailed: 'Unele fotografii nu s-au încărcat.',
     retryPhoto: (n: number) => `Încarcă din nou fotografia ${n}`,
     missingPhoto: 'Adaugă cel puțin o fotografie.',
@@ -503,9 +504,9 @@ export const Localization = {
     shortDescription: (min: number) => `Descrie problema în cel puțin ${min} caractere.`,
     missingAuthority: 'Alege cel puțin o autoritate.',
     sendFailed: 'Trimiterea a eșuat. Încearcă din nou.',
-    // The connection dropped, so the report may have arrived all the same.
+    // The connection dropped or the server had a problem, so it may have arrived all the same.
     sendUnsure:
-      'Conexiunea s-a întrerupt și nu știm dacă problema a ajuns. Verifică în „Ale mele” înainte să o trimiți din nou.',
+      'Nu știm dacă problema a ajuns la noi. Verifică în „Ale mele” înainte să o trimiți din nou.',
 
     // Sent
     sentTitle: 'Problema a fost trimisă la verificare!',
@@ -649,7 +650,7 @@ export const Localization = {
   aiConsent: {
     title: 'Completăm noi sesizarea?',
     message:
-      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune titlul, descrierea, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Nu trimitem adresa sau numele tău.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
+      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Nu trimitem adresa sau numele tău.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },
