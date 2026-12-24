@@ -24,7 +24,9 @@ import { BorderRadius, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useEnhanceText } from '@/hooks/use-enhance-text';
+import { useAuth } from '@/store/auth-context';
 import { useWizard } from '@/store/wizard-context';
+import { ensureAiTextConsent } from '@/utils/ai-consent';
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 2000;
@@ -43,6 +45,7 @@ export default function CreateStep3() {
   const scheme = useColorScheme() ?? 'light';
   const insets = useSafeAreaInsets();
   const wizard = useWizard();
+  const { user } = useAuth();
   const { setLastCompletedStep } = wizard;
   const { mutate: enhance, isPending: isEnhancing } = useEnhanceText();
 
@@ -93,8 +96,9 @@ export default function CreateStep3() {
     router.push('/create/authorities');
   }, [isFormValid, setLastCompletedStep]);
 
-  const handleEnhance = useCallback(() => {
-    if (!wizard.category || wizard.description.trim().length < DESCRIPTION_MIN) return;
+  const handleEnhance = useCallback(async () => {
+    if (!user || !wizard.category || wizard.description.trim().length < DESCRIPTION_MIN) return;
+    if (!(await ensureAiTextConsent(user.id))) return;
 
     enhance(
       {
@@ -111,7 +115,8 @@ export default function CreateStep3() {
             return;
           }
           if (data.usedOriginalText) {
-            Alert.alert(data.warning ?? Localization.wizard.enhanceNoChange);
+            console.warn('[enhanceText] Text unchanged:', data.warning);
+            Alert.alert(Localization.wizard.enhanceFailed);
             return;
           }
           if (data.enhancedDescription) {
@@ -122,9 +127,6 @@ export default function CreateStep3() {
           }
           if (data.enhancedCommunityImpact) {
             wizard.setCommunityImpact(data.enhancedCommunityImpact);
-          }
-          if (data.warning) {
-            Alert.alert(data.warning);
           }
         },
         onError: (error) => {
@@ -139,7 +141,7 @@ export default function CreateStep3() {
         },
       },
     );
-  }, [wizard, enhance]);
+  }, [user, wizard, enhance]);
 
   const canEnhance =
     wizard.description.trim().length >= DESCRIPTION_MIN && !isEnhancing;
@@ -247,7 +249,7 @@ export default function CreateStep3() {
           <Button
             variant="primary"
             title={isEnhancing ? Localization.wizard.enhancing : Localization.wizard.enhanceWithAI}
-            onPress={handleEnhance}
+            onPress={() => { void handleEnhance(); }}
             disabled={!canEnhance}
             isLoading={isEnhancing}
             size="small"

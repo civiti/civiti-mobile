@@ -21,6 +21,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { createUserProfile } from '@/services/user';
 import type { CreateUserProfileRequest } from '@/types/user';
 import { ResidenceType } from '@/types/enums';
+import { getErrorMessage } from '@/utils/error-message';
 
 const DISTRICT_OPTIONS = Localization.register.districts.map((d) => ({
   value: d,
@@ -80,7 +81,7 @@ export default function RegisterProfileScreen() {
         router.replace('/');
       } catch (err) {
         console.warn('[register] Profile creation failed:', err);
-        setError(Localization.register.errors.profileFailed);
+        setError(getErrorMessage(err, Localization.register.errors.profileFailed));
       } finally {
         setter(false);
       }

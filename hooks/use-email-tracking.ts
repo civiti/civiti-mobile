@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Localization } from '@/constants/localization';
 import { confirmEmailSent } from '@/services/issues';
+import { getErrorMessage } from '@/utils/error-message';
 
 export function useEmailTracking(issueId: string) {
   const queryClient = useQueryClient();
@@ -18,7 +19,7 @@ export function useEmailTracking(issueId: string) {
 
     onError: (err) => {
       console.warn('[email] Failed to confirm email sent for issue', issueId, err);
-      Alert.alert(Localization.errors.generic);
+      Alert.alert(getErrorMessage(err));
     },
   });
 }

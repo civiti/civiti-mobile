@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,9 +16,12 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useProfile } from '@/hooks/use-profile';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { deregisterAndCleanupPushToken } from '@/services/notifications';
+import { canConfirmWithApple, requestAppleAuthorizationCode } from '@/services/auth';
+import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
+import { ensureAiTextConsent, hasAiTextConsent, withdrawAiTextConsent } from '@/utils/ai-consent';
+import { getErrorMessage } from '@/utils/error-message';
 
 type ToggleField =
   | 'issueUpdatesEnabled'
@@ -30,7 +33,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const usesApple = canConfirmWithApple(user);
   const { data, isLoading, isError, refetch } = useProfile();
 
   const textColor = useThemeColor({}, 'text');
@@ -97,15 +101,41 @@ export default function SettingsScreen() {
     handleToggle('achievementsEnabled', v);
   }, [handleToggle]);
 
+  const userId = user?.id;
+  const [allowsAiText, setAllowsAiText] = useState(false);
+  useEffect(() => {
+    if (userId) void hasAiTextConsent(userId).then(setAllowsAiText);
+  }, [userId]);
+
+  const handleAiText = useCallback(async (isAllowed: boolean) => {
+    if (!userId) return;
+    if (isAllowed) {
+      setAllowsAiText(await ensureAiTextConsent(userId));
+      return;
+    }
+    setAllowsAiText(false);
+    try {
+      await withdrawAiTextConsent(userId);
+    } catch (err) {
+      console.warn('[settings] Withdrawing AI consent failed:', err);
+      Alert.alert(Localization.settings.toggleFailed);
+      setAllowsAiText(true);
+    }
+  }, [userId]);
+
   const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
     mutationFn: async () => {
-      await deregisterAndCleanupPushToken().catch((err) =>
-        console.warn('[settings] Push token cleanup failed before delete:', err),
-      );
-      return deleteUserAccount();
+      const appleCode = usesApple ? await requestAppleAuthorizationCode() : null;
+      if (appleCode === 'cancelled') return false;
+      await deleteUserAccount(appleCode);
+      return true;
     },
-    onSuccess: () => {
-      signOut()
+    onSuccess: (isDeleted) => {
+      if (!isDeleted) return;
+      // The server removed this account's push tokens and its login, so only
+      // this phone's own data is left to clear.
+      clearStoredPushToken()
+        .then(() => signOut({ scope: 'local' }))
         .then(({ error }) => {
           if (error) {
             console.warn('[settings] Sign out after delete failed:', error);
@@ -121,7 +151,7 @@ export default function SettingsScreen() {
     },
     onError: (err) => {
       console.warn('[settings] Delete account failed:', err);
-      Alert.alert(Localization.settings.deleteFailed);
+      Alert.alert(getErrorMessage(err, Localization.settings.deleteFailed));
     },
   });
 
@@ -129,7 +159,9 @@ export default function SettingsScreen() {
     if (isDeleting) return;
     Alert.alert(
       Localization.settings.deleteConfirmTitle,
-      Localization.settings.deleteConfirmMessage,
+      usesApple
+        ? `${Localization.settings.deleteConfirmMessage}\n\n${Localization.settings.deleteConfirmApple}`
+        : Localization.settings.deleteConfirmMessage,
       [
         { text: Localization.actions.cancel, style: 'cancel' },
         {
@@ -139,7 +171,7 @@ export default function SettingsScreen() {
         },
       ],
     );
-  }, [isDeleting, deleteAccount]);
+  }, [isDeleting, deleteAccount, usesApple]);
 
   const handleBack = useCallback(() => {
     router.back();
@@ -211,6 +243,18 @@ export default function SettingsScreen() {
               <ThemedText type="body">{Localization.settings.blockedUsersRow}</ThemedText>
               <IconSymbol name="chevron.right" size={20} color={textColor} />
             </Pressable>
+          </View>
+        </View>
+
+        {/* AI */}
+        <View style={styles.section}>
+          <ThemedText type="h3">{Localization.settings.aiSection}</ThemedText>
+          <View style={[styles.card, { backgroundColor: surfaceColor, borderColor }]}>
+            <Toggle
+              label={Localization.settings.aiText}
+              value={allowsAiText}
+              onValueChange={handleAiText}
+            />
           </View>
         </View>
 

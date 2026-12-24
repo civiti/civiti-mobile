@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -21,9 +22,11 @@ import { WizardProgress } from '@/components/wizard-progress';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
+import { MAX_AUTHORITIES } from '@/constants/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useAuthorities } from '@/hooks/use-authorities';
 import { useWizard } from '@/store/wizard-context';
+import { getAuthorityProblem } from '@/utils/authority-problem';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,6 +68,8 @@ export default function CreateStep4() {
       const isSelected = authorities.some((a) => a.authorityId === id);
       if (isSelected) {
         setAuthorities(authorities.filter((a) => a.authorityId !== id));
+      } else if (authorities.length >= MAX_AUTHORITIES) {
+        Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
       } else {
         // Store display name/email for the review screen preview
         setAuthorities([
@@ -99,10 +104,19 @@ export default function CreateStep4() {
       errors.email = Localization.wizard.customEmailRequired;
     } else if (!EMAIL_REGEX.test(customEmail.trim())) {
       errors.email = Localization.wizard.customEmailInvalid;
+    } else if (
+      authorities.some((a) => a.customEmail?.toLowerCase() === customEmail.trim().toLowerCase())
+    ) {
+      errors.email = Localization.wizard.customEmailDuplicate;
     }
 
     if (Object.keys(errors).length > 0) {
       setCustomErrors(errors);
+      return;
+    }
+
+    if (authorities.length >= MAX_AUTHORITIES) {
+      Alert.alert(Localization.wizard.maxAuthorities(MAX_AUTHORITIES));
       return;
     }
 
@@ -121,10 +135,15 @@ export default function CreateStep4() {
   }, [customName, customEmail, authorities, setAuthorities]);
 
   const handleNext = useCallback(() => {
-    // Authorities are optional — always allow proceeding
+    // Choosing none is fine.
+    const problem = getAuthorityProblem(authorities);
+    if (problem) {
+      Alert.alert(problem);
+      return;
+    }
     setLastCompletedStep(4);
     router.push('/create/review');
-  }, [setLastCompletedStep]);
+  }, [authorities, setLastCompletedStep]);
 
   const totalSelected = authorities.length;
 

@@ -1,41 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { updateUserIssue, updateUserIssueStatus } from '@/services/user';
-import type { UpdateIssueRequest, UpdateIssueStatusRequest } from '@/types/issues';
+import { updateUserIssue } from '@/services/user';
+import type { UpdateIssueRequest } from '@/types/issues';
 
 export function useUpdateIssue(id: string) {
   const queryClient = useQueryClient();
 
-  const { mutate, mutateAsync, isPending, isError, error, isSuccess } = useMutation({
+  const { mutate, mutateAsync, isPending, isError, error, isSuccess, reset } = useMutation({
     mutationFn: (data: UpdateIssueRequest) => updateUserIssue(id, data),
-    onSuccess: () => {
-      // Invalidate user issues list, public issues list, and the detail cache
+    onSuccess: (updated) => {
+      // The next edit must start from this version, or the server refuses it
+      queryClient.setQueryData(['issues', 'detail', id], updated);
       queryClient.invalidateQueries({ queryKey: ['user', 'issues'] });
       queryClient.invalidateQueries({ queryKey: ['issues'] });
-      queryClient.invalidateQueries({ queryKey: ['issues', 'detail', id] });
     },
     onError: (error) => {
       console.warn('[useUpdateIssue] Mutation failed:', error);
-    },
-  });
-
-  return { mutate, mutateAsync, isPending, isError, error, isSuccess };
-}
-
-export function useUpdateIssueStatus(id: string) {
-  const queryClient = useQueryClient();
-
-  const { mutate, mutateAsync, isPending, isError, error, isSuccess } = useMutation({
-    mutationFn: (data: UpdateIssueStatusRequest) => updateUserIssueStatus(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user', 'issues'] });
-      queryClient.invalidateQueries({ queryKey: ['issues'] });
+      // The server may have saved it even when no answer arrived
       queryClient.invalidateQueries({ queryKey: ['issues', 'detail', id] });
     },
-    onError: (error) => {
-      console.warn('[useUpdateIssueStatus] Mutation failed:', error);
-    },
   });
 
-  return { mutate, mutateAsync, isPending, isError, error, isSuccess };
+  return { mutate, mutateAsync, isPending, isError, error, isSuccess, reset };
 }

@@ -10,6 +10,7 @@ import {
   unblockUser,
 } from '@/services/blocked-users';
 import { useAuth } from '@/store/auth-context';
+import { getErrorMessage } from '@/utils/error-message';
 
 const BLOCKED_USERS_KEY = ['user', 'blocked'];
 
@@ -45,13 +46,15 @@ export function useBlockUser() {
     mutationFn: (userId: string) => blockUser(userId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: BLOCKED_USERS_KEY });
+      // The server leaves out what blocked users posted
+      void queryClient.invalidateQueries({ queryKey: ['issues'] });
     },
     onError: (err) => {
       console.warn('[blocked-users] Failed to block user:', err);
       if (err instanceof ApiError && err.status === 409) {
         return; // Already blocked
       }
-      Alert.alert(Localization.errors.generic);
+      Alert.alert(getErrorMessage(err));
     },
   });
 }
@@ -63,11 +66,13 @@ export function useUnblockUser() {
     mutationFn: (userId: string) => unblockUser(userId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: BLOCKED_USERS_KEY });
+      // The server leaves out what blocked users posted
+      void queryClient.invalidateQueries({ queryKey: ['issues'] });
       Alert.alert(Localization.blockedUsers.unblockSuccess);
     },
     onError: (err) => {
       console.warn('[blocked-users] Failed to unblock user:', err);
-      Alert.alert(Localization.errors.generic);
+      Alert.alert(getErrorMessage(err));
     },
   });
 }

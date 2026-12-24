@@ -24,10 +24,13 @@ import { BorderRadius, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useCreateIssue } from '@/hooks/use-create-issue';
-import { ApiError, AuthError, NetworkError } from '@/services/errors';
+import { ApiError, AuthError } from '@/services/errors';
 import { WIZARD_DRAFT_KEY } from '@/constants/storage-keys';
 import { useWizard } from '@/store/wizard-context';
 import type { CreateIssueRequest } from '@/types/issues';
+import { getAuthorityProblem } from '@/utils/authority-problem';
+import { getErrorMessage } from '@/utils/error-message';
+
 const PHOTO_THUMB_SIZE = 80;
 const MIN_DESCRIPTION_LENGTH = 50;
 
@@ -73,6 +76,14 @@ export default function CreateStep5() {
       return;
     }
 
+    // A resumed draft opens here without passing the authorities step.
+    const authorityProblem = getAuthorityProblem(wizard.authorities);
+    if (authorityProblem) {
+      Alert.alert(authorityProblem);
+      router.push('/create/authorities');
+      return;
+    }
+
     const request: CreateIssueRequest = {
       title: wizard.title.trim(),
       description: wizard.description.trim(),
@@ -108,14 +119,10 @@ export default function CreateStep5() {
           console.warn('[createIssue] Failed:', error);
         }
         if (error instanceof AuthError || (error instanceof ApiError && error.status === 401)) {
-          Alert.alert(Localization.errors.noPermission);
+          Alert.alert(getErrorMessage(error));
           router.replace('/login');
-        } else if (error instanceof NetworkError) {
-          Alert.alert(Localization.errors.noConnection);
-        } else if (error instanceof ApiError && error.status === 429) {
-          Alert.alert(Localization.wizard.submitRateLimited);
         } else {
-          Alert.alert(Localization.wizard.submitFailed);
+          Alert.alert(getErrorMessage(error, Localization.wizard.submitFailed));
         }
       },
     });

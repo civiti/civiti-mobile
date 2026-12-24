@@ -1,5 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/constants/api';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
@@ -253,6 +253,28 @@ export async function performOAuthSignIn(provider: 'google' | 'apple') {
   }
 }
 
+/** Whether this phone can ask the user to confirm with Apple before their account is deleted. */
+export function canConfirmWithApple(user: User | null): boolean {
+  const providers: unknown = user?.app_metadata.providers;
+  return Platform.OS === 'ios' && Array.isArray(providers) && providers.includes('apple');
+}
+
+/**
+ * Asks for a new Sign in with Apple and returns its one-time code, valid for five minutes.
+ *
+ * Resolves to null when Apple can't answer, because the account must still be deleted, and to
+ * 'cancelled' when the user closes the dialog.
+ */
+export async function requestAppleAuthorizationCode(): Promise<string | null | 'cancelled'> {
+  try {
+    return (await AppleAuthentication.signInAsync()).authorizationCode;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'ERR_REQUEST_CANCELED') return 'cancelled';
+    console.warn('[auth] Apple confirmation failed:', err);
+    return null;
+  }
+}
+
 export function signUp(
   email: string,
   password: string,
@@ -265,8 +287,9 @@ export function signUp(
   });
 }
 
-export function signOut() {
-  return supabase.auth.signOut();
+/** Pass `{ scope: 'local' }` to end only the session on this phone. */
+export function signOut(options?: { scope: 'local' }) {
+  return supabase.auth.signOut(options);
 }
 
 export function getSession() {

@@ -1,12 +1,24 @@
+type ApiErrorDetails = {
+  requestId?: string;
+  /** Stable identifier of the reason, when the server gives one */
+  code?: string;
+  /** Validation messages by field name */
+  fieldErrors?: Record<string, string[]>;
+};
+
 export class ApiError extends Error {
   readonly status: number;
   readonly requestId?: string;
+  readonly code?: string;
+  readonly fieldErrors?: Record<string, string[]>;
 
-  constructor(status: number, message: string, requestId?: string) {
+  constructor(status: number, message: string, details: ApiErrorDetails = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.requestId = requestId;
+    this.requestId = details.requestId;
+    this.code = details.code;
+    this.fieldErrors = details.fieldErrors;
   }
 }
 

@@ -6,9 +6,17 @@ export type PagedResult<T> = {
   totalPages: number;
 }
 
+/**
+ * The server's own errors use `error`, validation errors `title` and `errors`,
+ * and a deleted account `detail`. Votes and sent emails answer with a bare string.
+ */
 export type ApiErrorResponse = {
-  error: string;
+  error?: string;
+  code?: string;
   requestId?: string;
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
 }
 
 export type PaginationParams = {

@@ -27,6 +27,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { updateUserProfile } from '@/services/user';
 import { ResidenceType } from '@/types/enums';
+import { getErrorMessage } from '@/utils/error-message';
 
 const DISTRICT_OPTIONS = Localization.register.districts.map((d) => ({
   value: d,
@@ -76,7 +77,7 @@ export default function EditProfileScreen() {
     },
     onError: (err) => {
       console.warn('[edit-profile] Save failed:', err);
-      setValidationError(Localization.editProfile.saveFailed);
+      setValidationError(getErrorMessage(err, Localization.editProfile.saveFailed));
     },
   });
 

@@ -1,0 +1,37 @@
+import { Localization } from '@/constants/localization';
+import { ApiError, AuthError, NetworkError } from '@/services/errors';
+
+const { errors } = Localization;
+
+/**
+ * Turn a failed request into a text for the user.
+ *
+ * The server explains errors in English, so known reasons are looked up here.
+ * `fallback` is shown when the reason is unknown.
+ */
+export function getErrorMessage(error: unknown, fallback: string = errors.generic): string {
+  if (error instanceof NetworkError) return errors.noConnection;
+  if (error instanceof AuthError) return errors.signInAgain;
+  if (!(error instanceof ApiError)) return fallback;
+
+  const reason = (error.code && errors.codes[error.code]) || errors.reasons[error.message];
+  if (reason) return reason;
+
+  for (const field of Object.keys(error.fieldErrors ?? {})) {
+    const message = errors.fields[field.toLowerCase()];
+    if (message) return message;
+  }
+
+  switch (error.status) {
+    case 401:
+      return errors.signInAgain;
+    case 403:
+      return errors.noPermission;
+    case 404:
+      return errors.notFound;
+    case 429:
+      return errors.tooManyRequests;
+    default:
+      return fallback;
+  }
+}

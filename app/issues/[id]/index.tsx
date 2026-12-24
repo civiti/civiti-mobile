@@ -47,6 +47,8 @@ import type { ReportReason } from '@/types/reports';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
 import { buildEmailParts } from '@/utils/build-mailto';
 import { composeEmail } from '@/utils/compose-email';
+import { getErrorMessage } from '@/utils/error-message';
+import { getIssueUrl } from '@/utils/issue-url';
 import { formatTimeAgo } from '@/utils/format-time-ago';
 
 const NOOP = () => {};
@@ -307,7 +309,7 @@ function CommentsSection({
       {isLoading ? (
         <ActivityIndicator style={styles.commentLoader} />
       ) : isError ? (
-        <ErrorState message={commentsError?.message} onRetry={refetch} />
+        <ErrorState message={getErrorMessage(commentsError)} onRetry={refetch} />
       ) : comments.length === 0 ? (
         <ThemedText type="caption" style={{ color: textSecondary }}>
           {Localization.states.emptyComments}
@@ -561,10 +563,6 @@ export default function IssueDetailScreen() {
           setEditingCommentId(null);
           setEditText('');
         },
-        onError: (err) => {
-          console.warn('[comments] Failed to update comment', editingCommentId, err);
-          Alert.alert(Localization.errors.generic);
-        },
       },
     );
   }, [editingCommentId, editText, isEditSaving, updateCommentFn]);
@@ -672,11 +670,12 @@ export default function IssueDetailScreen() {
 
   const handleShare = useCallback(async () => {
     if (!issue) return;
+    const title = issue.title ?? '';
+    const url = getIssueUrl(issue.id);
     try {
       await Share.share({
-        title: issue.title ?? 'Issue',
-        message: `${issue.title ?? 'Issue'}\n${issue.description ?? ''}`,
-        ...(Platform.OS === 'ios' ? { url: `civiti://issues/${issue.id}` } : {}),
+        title,
+        ...(Platform.OS === 'ios' ? { message: title, url } : { message: `${title}\n${url}` }),
       });
     } catch (err) {
       console.warn('[share] Share failed for issue', issue.id, err);
@@ -758,7 +757,7 @@ export default function IssueDetailScreen() {
           </Pressable>
         </View>
         <ErrorState
-          message={error?.message}
+          message={getErrorMessage(error)}
           onRetry={refetch}
         />
       </View>
