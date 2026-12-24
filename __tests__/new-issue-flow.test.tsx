@@ -10,6 +10,7 @@ import LoginScreen from '@/app/(auth)/login';
 import RegisterScreen from '@/app/(auth)/register';
 import RegisterProfileScreen from '@/app/(auth)/register-profile';
 import TabLayout from '@/app/(tabs)/_layout';
+import MyIssuesScreen from '@/app/(tabs)/my-issues';
 import NewIssueLayout from '@/app/new-issue/_layout';
 import AuthoritiesScreen from '@/app/new-issue/authorities';
 import DetailsScreen from '@/app/new-issue/details';
@@ -64,6 +65,7 @@ jest.mock('@/utils/draft-photos', () => ({
 }));
 // expo-router's test tools replace reanimated with less than these need.
 jest.mock('@/components/loading-skeleton', () => ({ SkeletonBlock: () => null }));
+jest.mock('@/components/ui/segmented-control', () => ({ SegmentedControl: () => null }));
 jest.mock('@/components/ui/bottom-sheet', () => ({ ThemedBottomSheet: () => null }));
 jest.mock('@gorhom/bottom-sheet', () => ({ BottomSheetScrollView: () => null }));
 jest.mock('@/hooks/use-notifications', () => ({
@@ -89,7 +91,10 @@ jest.mock('@/services/auth', () => ({
   signInWithEmail: () => mockSignIn(),
   signUp: () => mockSignIn(),
 }));
-jest.mock('@/services/user', () => ({ createUserProfile: jest.fn(async () => undefined) }));
+jest.mock('@/services/user', () => ({
+  createUserProfile: jest.fn(async () => undefined),
+  getUserIssues: jest.fn(async () => ({ items: [], page: 1, totalPages: 1, totalItems: 0 })),
+}));
 jest.mock('@/services/autofill', () => ({ autofillFromPhotos: jest.fn() }));
 jest.mock('@/services/places', () => ({ getPlaceAt: jest.fn(), suggestPlaces: jest.fn() }));
 jest.mock('@/services/issues', () => ({ createIssue: jest.fn() }));
@@ -133,7 +138,7 @@ const app = {
   '(tabs)/_layout': TabLayout,
   '(tabs)/index': () => <Text>all issues</Text>,
   '(tabs)/create': () => null,
-  '(tabs)/my-issues': () => <Text>my issues</Text>,
+  '(tabs)/my-issues': MyIssuesScreen,
   '(tabs)/profile': () => null,
   '(auth)/_layout': AuthLayout,
   '(auth)/login': LoginScreen,
@@ -409,6 +414,13 @@ describe('two quick taps open a screen once', () => {
     expect(getFlow()).toEqual(
       ['index', 'place', 'details', 'authorities'].map((name) => `new-issue/${name}`),
     );
+  });
+
+  it('from the empty list of the user', async () => {
+    await open('/my-issues', true);
+    await tapTwice(Localization.myIssues.emptyAction);
+    await expectScreen('/new-issue');
+    expect(getFlow()).toEqual(['new-issue/index']);
   });
 
   it('to the sign-in', async () => {
