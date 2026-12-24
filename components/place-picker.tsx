@@ -21,6 +21,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Shadows, Spacing } from '@/constants/spacing';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useAnnouncement } from '@/hooks/use-announcement';
 import { usePlaceAt } from '@/hooks/use-place-search';
 import type { DraftPlace } from '@/store/issue-draft';
 import { getDevicePosition } from '@/utils/device-position';
@@ -65,7 +66,11 @@ export function PlacePicker({
   const lookupPoint = getLookupPoint(state);
   const lookup = usePlaceAt(lookupPoint);
   const description = describePlace(state, lookup.data, lookup.isError);
-  const { place, isUnverified } = description;
+  const { place, isUnverified, isOutside } = description;
+  const locationProblem = LOCATION_PROBLEMS[state.location];
+  useAnnouncement(locationProblem);
+  useAnnouncement(isUnverified ? text.addressFailed : null);
+  useAnnouncement(isOutside ? text.outsideArea : null);
   const addressBefore = lookup.isPending ? undefined : (lookup.data?.address ?? null);
   const attribution = lookup.data?.attribution ?? state.keptAddress?.attribution;
   const isLocating = state.location === 'finding';
@@ -132,7 +137,7 @@ export function PlacePicker({
             </Pressable>
             <PlaceNotices
               description={description}
-              locationProblem={LOCATION_PROBLEMS[state.location]}
+              locationProblem={locationProblem}
               onRetry={() => void lookup.refetch()}
               onDistrictChange={(district) =>
                 dispatch({ type: 'districtChosen', district, isGuess: isUnverified })

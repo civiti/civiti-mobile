@@ -2,6 +2,6 @@
 - **Agent guidelines**: `docs/agents.md` — code style rules, patterns, and common mistakes for AI agents. **Read this before writing any code.**
 - **Architecture**: `docs/architecture.md` — folder structure, navigation, API layer, state management, auth flow, types strategy.
 - **Design system**: `docs/design-system.md` — brand colors, typography (Fira Sans), spacing scale, component patterns, dark mode.
-- **API quick reference**: `docs/api-reference.md` — compact index of all 60 endpoints. Read this first to find the endpoint you need.
+- **API quick reference**: `docs/api-reference.md` — compact index of all 64 endpoints. Read this first to find the endpoint you need.
 - **API full spec**: `docs/openapi.json` — complete OpenAPI 3.0.4 spec. Grep by `operationId` or path for full schemas.
 - **Implementation plan**: `docs/implementation-plan.md` — 24 sequenced stories with dependencies, acceptance criteria, and status tracking. Each story = 1 GitHub issue = 1 PR.

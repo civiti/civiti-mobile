@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import PlaceScreen from '@/app/new-issue/place';
 import { PlacePicker } from '@/components/place-picker';
@@ -566,4 +567,27 @@ describe('the place screen', () => {
     );
     expect(mockRedirect).toHaveBeenCalledWith('/new-issue');
   });
+});
+
+it('tells someone who uses a screen reader on an iPhone what is wrong', async () => {
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => undefined);
+  const outside = { ...answer, inServiceArea: false, district: null, address: null };
+  jest.mocked(getPlaceAt).mockImplementation(async ({ latitude }) => {
+    if (latitude > 44.44) return outside;
+    throw new NetworkError();
+  });
+  jest.mocked(getDevicePosition).mockResolvedValue('denied');
+  await open();
+  await screen.findByText(text.addressFailed);
+  await fireEvent.press(screen.getByRole('button', { name: text.useMyLocation }));
+  await screen.findByText(text.locationDenied);
+  await moveMap(ELSEWHERE);
+  await screen.findByText(text.outsideArea);
+  expect(announce.mock.calls.map(([note]) => note)).toEqual([
+    text.addressFailed,
+    text.locationDenied,
+    text.outsideArea,
+  ]);
 });

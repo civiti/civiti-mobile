@@ -116,15 +116,15 @@ Root Stack
 
 Three screens for someone standing in the street: **camera → place → details**. A returning user with 3 photos needs 7 taps and no typing: the tab, 3 photos, "Gata", "Confirmă locul", "Trimite". `__tests__/new-issue-flow.test.tsx` counts them.
 
-- **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, that suggested authorities follow the sector and the category until the user chooses, and that a place goes away together with the photo it came from.
-- **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of an abandoned report stay on the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends, if the user stays on that screen. An upload that stalls is given up after a minute per try, so it ends as "failed" and can be repeated.
+- **One draft.** The screens change the draft only through the actions of `useIssueDraft()`. The rules are in the reducer, for example that a field the user edited is never overwritten by the AI, that suggested authorities follow the sector and the category until the user chooses, and that a place and a text of the AI go away together with the photos they came from.
+- **Nothing waits for the network.** A photo is saved at once and gets its position later. The AI reads the photos while the user confirms the place. Uploads start with the details screen, so photos of a report that was abandoned earlier never leave the phone. A tap on "Trimite" during an upload sends the report as soon as the upload ends, if the user stays on that screen. An upload that stalls is given up after three minutes, so it ends as "failed" and can be repeated. A shorter limit would fail on slow connections.
 - **What was sent is what was on the screen.** "Trimite" stops the AI, and a change after the tap calls it off.
 - **Consent.** Photos go to the AI only after `ensureAiConsent()`. Without it, everything works by hand.
-- **Lost connection while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage. The mark is saved before the request goes out, so it survives closing the app. It comes off only when the server refused the report (4xx except 408).
+- **Lost connection or server error while sending.** The report may have arrived, so the draft stays, the user is told to check "Ale mele", and the uploaded photos are marked `isSent`: the app never deletes those from storage. The mark is saved before the request goes out, so it survives closing the app. It comes off only when the report was clearly not taken: a 4xx answer except 408, or nobody signed in.
 - **No answer about the place.** The user can choose the sector and type the address. The choice goes as soon as the pin moves or the server answers.
 - **Screen readers.** Android reads a new message from `accessibilityLiveRegion`. iOS does not, so messages that matter also use `useAnnouncement()`.
 - **Notifications.** `useNotifications()` asks only once the report is sent or the flow is closed.
-- **Deleted account.** Its draft and photos are deleted from the phone with `deleteSavedDraft()`.
+- **Deleted account.** `deleteSavedDraft()` deletes its draft and photos from the phone, and the photos already uploaded for it from storage. That needs the session, so it runs before the sign-out.
 - **Editing** uses the same form and pickers. It starts from one version of the issue, sends that version's `updatedAt`, and the server refuses the edit if the issue has changed since.
 
 ## API Layer

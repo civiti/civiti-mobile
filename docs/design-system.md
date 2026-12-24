@@ -174,7 +174,7 @@ Header with back arrow · photos · notes · category chips · title · descript
 
 ### Camera (new report)
 
-Black in light and dark mode, white controls · shutter in the middle, "Galerie" left, "Gata (n)" right · thumbnails 64px above the shutter, each with a delete button. Its 44px target sits on the corner and reaches into the gap, so that a tap on the middle of a photo does not delete it.
+Black in light and dark mode, white controls · shutter in the middle, "Galerie" left, "Gata (n)" right · thumbnails 64px above the shutter, each with a delete button. Its 44px target sits on the corner and reaches into the gap. On the photo it covers only the X, because there is no undo.
 
 ### Place Picker
 

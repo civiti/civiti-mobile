@@ -242,7 +242,7 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 - "Confirmă locul"
 
 ### Details ("Verifică și trimite")
-- While the user confirms the place, AI reads the photos (after asking once for consent) and fills in category, title, description and urgency. "Scriu eu" stops it
+- While the user confirms the place, AI reads the photos (after asking once for consent) and fills in the texts, the category and the urgency. "Scriu eu" stops it
 - A note says what the AI filled in, also inside "Mai multe detalii". Uncertain fields are marked "Verifică"
 - Another note names the photos that show faces or licence plates, because the photos will be public
 - **Categorie** (chips) · **Titlu** (required, max 150) · **Descriere** (required, 10-2000)
@@ -253,9 +253,9 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 ### After sending
 - Success screen: what happens next, "Vezi problemele mele", close. Civiti itself sends nothing to the authorities: after the review, people send the emails
 - The question about notifications waits until here, so it does not come over the camera
-- The report may have arrived although the connection broke: the draft stays, and the user is asked to check "Ale mele" before sending again, also after the app was closed
+- The report may have arrived although the connection broke or the server had an error: the draft stays, and the user is asked to check "Ale mele" before sending again, also after the app was closed
 
-**Draft saving**: automatic on every change, per account, on the phone only. Deleted together with the account.
+**Draft saving**: automatic on every change, per account, on the phone only. Deleted together with the account, including photos that were already uploaded but not sent.
 
 **API**: `GET /api/places/reverse`, `GET /api/places/suggest`, `POST /api/issues/draft-from-photos`, `GET /api/authorities/suggested`, `GET /api/authorities`, `POST /api/issues` with `CreateIssueRequest`
 

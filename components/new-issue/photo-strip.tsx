@@ -15,9 +15,9 @@ export const THUMBNAIL_SIZE = 64;
 const DELETE_TARGET_SIZE = 44;
 /**
  * The delete target sticks out of the corner by this much, into the space between the
- * photos. So a tap on the middle of a photo does not delete it.
+ * photos. On the photo it covers only the visible X: there is no undo.
  */
-const TARGET_OVERHANG = Spacing.md;
+const TARGET_OVERHANG = Spacing.xl;
 export const STRIP_HEIGHT = THUMBNAIL_SIZE + TARGET_OVERHANG;
 
 type PhotoStripProps = {
@@ -88,8 +88,8 @@ export function PhotoStrip({ photos, pending, onRemove }: PhotoStripProps) {
 
 const styles = StyleSheet.create({
   content: {
+    // On the right, the last photo brings its own space.
     paddingLeft: Spacing.lg,
-    paddingRight: Spacing.lg - TARGET_OVERHANG,
   },
   tile: {
     paddingTop: TARGET_OVERHANG,
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     width: DELETE_TARGET_SIZE,
     height: DELETE_TARGET_SIZE,
     alignItems: 'flex-end',
-    padding: TARGET_OVERHANG + Spacing.xs,
+    padding: TARGET_OVERHANG,
   },
   deleteIcon: {
     padding: Spacing.xs,

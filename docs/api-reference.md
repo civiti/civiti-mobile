@@ -22,8 +22,9 @@ Query: `page`, `pageSize`, `type` (ActivityType), `since` (datetime)
 ### Authorities
 | GET | `/api/authorities` | `GetAuthorities` | No |
 | GET | `/api/authorities/{id}` | `GetAuthorityById` | No |
+| GET | `/api/authorities/suggested` | `GetSuggestedAuthorities` | No |
 
-Query (list): `city`, `district`, `search`
+Query (list): `city`, `district`, `search` · (suggested): `district`, `problemType`, `category`
 
 ### Comments
 | Method | Path | operationId | Auth |
@@ -69,11 +70,18 @@ Query (leaderboard): `period`, `category`, `limit`
 | DELETE | `/api/issues/{id}/vote` | `RemoveVoteFromIssue` | Yes |
 | POST | `/api/issues/{id}/petition-body` | `GeneratePetitionBody` | Yes (rate: 10/hr) |
 | POST | `/api/issues/enhance-text` | `EnhanceText` | Yes (rate: 10/hr) |
+| POST | `/api/issues/draft-from-photos` | `DraftIssueFromPhotos` | Yes (rate: 3/min, 20/day) |
 
 Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `address`, `sortBy`, `sortDescending`
 
 ### JWKS (internal, not used by mobile)
 `POST .../cache/clear` · `POST .../cache/refresh` · `GET .../health` · `GET .../stats`
+
+### Places (București)
+| GET | `/api/places/suggest` | `SuggestPlaces` | Yes |
+| GET | `/api/places/reverse` | `ReversePlace` | Yes |
+
+Query (suggest): `q`, `lat`, `lng`, `limit` · (reverse): `lat`, `lng`
 
 ### Push notifications
 | POST | `/api/user/push-token` | `RegisterPushToken` | Yes |
