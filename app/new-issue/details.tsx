@@ -65,6 +65,7 @@ function DetailsForm() {
     retryUpload,
     markPhotosSent,
     unmarkPhotosSent,
+    markArrived,
     finish,
   } = useIssueDraft();
   const suggestions = useFollowSuggestions(draft, suggestAuthorities);
@@ -129,6 +130,7 @@ function DetailsForm() {
     createIssue(request, {
       onSuccess: () => {
         isSent.current = true;
+        markArrived();
         navigateWhenFocused(() => {
           allowRemove();
           // First closes the screens below, so that nothing leads back to a sent report.

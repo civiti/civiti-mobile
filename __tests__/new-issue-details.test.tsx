@@ -506,12 +506,15 @@ describe('sending', () => {
       await act(() => client.refetchQueries({ queryKey: ['authorities', 'suggested'] }));
       await act(async () => jest.advanceTimersByTime(1000));
       expect(createIssue).toHaveBeenCalledTimes(1);
+      // The app may be closed here. A report that arrived must not come back as a draft.
+      expect(await AsyncStorage.getItem(KEY)).toBeNull();
+      expect(onEmptyDraft).not.toHaveBeenCalled();
 
       await act(() => router.back());
       await waitFor(() => expect(getScreens()).toContain('success'));
       expect(getScreens()).not.toContain('details');
       expect(createIssue).toHaveBeenCalledTimes(1);
-      await waitFor(async () => expect(await AsyncStorage.getItem(KEY)).toBeNull());
+      expect(await AsyncStorage.getItem(KEY)).toBeNull();
     });
 
     it('asks to sign in again only when the user is back', async () => {

@@ -88,6 +88,11 @@ type IssueDraftContextValue = {
   markPhotosSent: () => Promise<void>;
   /** Call when the server clearly refused the report, so no issue has these photos. */
   unmarkPhotosSent: () => void;
+  /**
+   * Call as soon as the server has the report. The phone keeps nothing of it, so that it can't
+   * come back as a draft. The screen still shows it until `finish`.
+   */
+  markArrived: () => void;
   /** Deletes the draft with its photos, on the phone and in storage. */
   discard: () => void;
   /** Clears the draft after it was sent. The uploaded photos now belong to the issue. */
@@ -151,6 +156,8 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   // A draft that could not be read may still be there, so nothing empty replaces it.
   const hasUnreadDraft = useRef(false);
+  // The server has the report on the screen, so a later change of it is not saved either.
+  const hasArrived = useRef(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -173,7 +180,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   const save = useCallback(
     async (value: IssueDraft) => {
-      const isEmpty = value.photos.length === 0;
+      const isEmpty = value.photos.length === 0 || hasArrived.current;
       if (isEmpty && hasUnreadDraft.current) return;
       hasUnreadDraft.current = false;
       try {
@@ -348,7 +355,14 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
 
   // ─── End ──────────────────────────────────────────────────────
 
+  const markArrived = useCallback(() => {
+    hasArrived.current = true;
+    void save(latest.current);
+    latest.current.photos.forEach(deleteDraftPhoto);
+  }, [save]);
+
   const finish = useCallback(() => {
+    hasArrived.current = false;
     stopReading();
     setIsUploadAllowed(false);
     const { photos } = latest.current;
@@ -400,6 +414,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
       startUploads,
       getUploadState,
       retryUpload,
+      markArrived,
       discard,
       finish,
       ...changes,
@@ -416,6 +431,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
       startUploads,
       getUploadState,
       retryUpload,
+      markArrived,
       discard,
       finish,
       changes,

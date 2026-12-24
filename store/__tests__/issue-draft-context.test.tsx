@@ -375,6 +375,26 @@ it('remembers at once that a report may have arrived, until the server refused i
   expect(deleteFromStorage).toHaveBeenCalledTimes(1);
 });
 
+it('keeps nothing on the phone of a report that arrived, and saves the next one again', async () => {
+  const { result } = await open(['a']);
+  await act(async () => result.current.markPhotosSent());
+  await act(async () => result.current.markArrived());
+  expect(await AsyncStorage.getItem(KEY)).toBeNull();
+  expect(deleteDraftPhoto).toHaveBeenCalledTimes(1);
+  // The screen still shows it, and it can still change by itself.
+  expect(result.current.draft.photos).toHaveLength(1);
+  await act(async () => result.current.suggestAuthorities([]));
+  // Longer than the pause before a change is saved.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+  expect(await AsyncStorage.getItem(KEY)).toBeNull();
+
+  await act(async () => result.current.finish());
+  await act(() => result.current.addPhoto(SHOT));
+  await waitFor(async () =>
+    expect(parseDraft(await AsyncStorage.getItem(KEY))?.photos).toHaveLength(1),
+  );
+});
+
 it('deletes uploaded photos of a discarded draft, but not of a sent one', async () => {
   const { result } = await open(['a']);
   await act(async () => result.current.startUploads());
