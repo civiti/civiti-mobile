@@ -59,6 +59,8 @@ type IssueDraftContextValue = {
   editFields: (change: Partial<DraftFields>) => void;
   /** For another wording of the same text. Skips what is no longer as in `from`. */
   replaceTexts: (from: Partial<DraftTexts>, to: Partial<DraftTexts>) => void;
+  /** Takes back what `replaceTexts` did. */
+  restoreTexts: () => void;
   suggestAuthorities: (authorities: DraftAuthority[]) => void;
   editAuthorities: (authorities: DraftAuthority[]) => void;
 
@@ -363,6 +365,7 @@ export function IssueDraftProvider({ userId, children }: { userId: string; child
         setPlace: (place) => dispatch({ type: 'placeSet', place }),
         editFields: (change) => dispatch({ type: 'fieldEdited', change }),
         replaceTexts: (from, to) => dispatch({ type: 'textReplaced', from, to }),
+        restoreTexts: () => dispatch({ type: 'textRestored' }),
         suggestAuthorities: (authorities) => dispatch({ type: 'authoritiesSuggested', authorities }),
         editAuthorities: (authorities) => dispatch({ type: 'authoritiesEdited', authorities }),
         // Saved at once: the app may be closed before the server answers.

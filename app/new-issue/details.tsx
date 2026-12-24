@@ -54,6 +54,7 @@ function DetailsForm() {
     draft,
     editFields,
     replaceTexts,
+    restoreTexts,
     suggestAuthorities,
     isAutofilling,
     stopAutofill,
@@ -103,9 +104,10 @@ function DetailsForm() {
   const canSend = request != null;
 
   const enhancement = useEnhanceText({
-    fields: draft.fields,
+    draft,
     onRequest: () => setIsSendRequested(false),
     onReplace: replaceTexts,
+    onRestore: restoreTexts,
   });
 
   const isSent = useRef(false);

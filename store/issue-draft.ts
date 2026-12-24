@@ -85,6 +85,8 @@ export type IssueDraft = {
   fields: DraftFields;
   /** Fields the user changed. Autofill never touches them. */
   editedFields: DraftFieldName[];
+  /** What the texts the AI reworded said before. Null once a text changed in another way. */
+  textsBefore: Partial<DraftTexts> | null;
   autofill: DraftAutofill | null;
   authorities: DraftAuthority[];
   /** True once the user changed the list, so suggestions no longer replace it. */
@@ -103,6 +105,7 @@ export type DraftAction =
   | { type: 'placeSet'; place: DraftPlace }
   | { type: 'fieldEdited'; change: Partial<DraftFields> }
   | { type: 'textReplaced'; from: Partial<DraftTexts>; to: Partial<DraftTexts> }
+  | { type: 'textRestored' }
   | { type: 'autofilled'; photoIds: string[]; response: AutofillResponse }
   | { type: 'autofillFailed'; photoIds: string[]; warning: string }
   | { type: 'autofillStopped'; photoIds: string[] }
@@ -125,6 +128,7 @@ export const EMPTY_DRAFT: IssueDraft = {
   place: null,
   fields: EMPTY_FIELDS,
   editedFields: [],
+  textsBefore: null,
   autofill: null,
   authorities: [],
   hasEditedAuthorities: false,
@@ -151,6 +155,15 @@ const NOTHING_FOUND: Omit<DraftAutofill, 'photoIds' | 'status'> = {
 };
 
 const FIELD_NAMES = Object.keys(EMPTY_FIELDS) as DraftFieldName[];
+export const TEXT_NAMES = [
+  'description',
+  'desiredOutcome',
+  'communityImpact',
+] as const satisfies (keyof DraftTexts)[];
+
+/** Whether a change is about something the AI can reword. */
+export const hasText = (change: Partial<DraftFields>): boolean =>
+  TEXT_NAMES.some((name) => name in change);
 
 function updatePhoto(draft: IssueDraft, id: string, change: Partial<DraftPhoto>): IssueDraft {
   return {
@@ -197,6 +210,7 @@ function applyAutofill(
   return {
     ...draft,
     fields,
+    textsBefore: null,
     ...(!draft.hasEditedAuthorities && NO_AUTHORITIES),
     autofill: {
       photoIds,
@@ -225,10 +239,18 @@ function replaceTexts(
   from: Partial<DraftTexts>,
   to: Partial<DraftTexts>,
 ): IssueDraft {
-  const names = Object.keys(to) as (keyof DraftTexts)[];
-  const unchanged = names.filter((name) => draft.fields[name] === from[name]);
-  const change = Object.fromEntries(unchanged.map((name) => [name, to[name]]));
-  return { ...draft, fields: { ...draft.fields, ...change } };
+  const names = TEXT_NAMES.filter(
+    (name) => to[name] !== from[name] && draft.fields[name] === from[name],
+  );
+  if (names.length === 0) return draft;
+  const pick = (texts: Partial<DraftTexts>): Partial<DraftTexts> =>
+    Object.fromEntries(names.map((name) => [name, texts[name]]));
+  return {
+    ...draft,
+    fields: { ...draft.fields, ...pick(to) },
+    // After the second time in a row, the way back still leads to the text before the first.
+    textsBefore: { ...pick(from), ...draft.textsBefore },
+  };
 }
 
 /** Ends a run without an answer. What an earlier run filled in stays, with what it knew. */
@@ -263,6 +285,7 @@ function removePhoto(draft: IssueDraft, id: string): IssueDraft {
     photos,
     ...(isTextGone && {
       fields: { ...EMPTY_FIELDS, ...getEditedFields(draft) },
+      textsBefore: null,
       autofill: null,
     }),
     ...(isPlaceGone && NO_PLACE),
@@ -310,6 +333,7 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
         ...draft,
         fields: { ...draft.fields, ...action.change },
         editedFields: [...new Set([...draft.editedFields, ...names])],
+        ...(hasText(action.change) && { textsBefore: null }),
         // Suggested for the category before. If the new suggestions fail, none is better.
         ...(names.includes('category') && !draft.hasEditedAuthorities && NO_AUTHORITIES),
         autofill: draft.autofill && {
@@ -320,6 +344,8 @@ export function draftReducer(draft: IssueDraft, action: DraftAction): IssueDraft
     }
     case 'textReplaced':
       return replaceTexts(draft, action.from, action.to);
+    case 'textRestored':
+      return { ...draft, fields: { ...draft.fields, ...draft.textsBefore }, textsBefore: null };
     case 'autofilled':
       return applyAutofill(draft, action.photoIds, action.response);
     case 'autofillFailed':
@@ -368,7 +394,7 @@ export function getStartPosition(
 // ─── Saved form ─────────────────────────────────────────────────
 
 /** Raise it when the shape of IssueDraft changes. Older drafts are then dropped. */
-const DRAFT_VERSION = 2;
+const DRAFT_VERSION = 3;
 
 export function serializeDraft(draft: IssueDraft): string {
   return JSON.stringify({ version: DRAFT_VERSION, draft });

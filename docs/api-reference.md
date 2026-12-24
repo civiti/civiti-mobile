@@ -69,7 +69,7 @@ Query (leaderboard): `period`, `category`, `limit`
 | POST | `/api/issues/{id}/vote` | `VoteForIssue` | Yes (rate: 10/hr) |
 | DELETE | `/api/issues/{id}/vote` | `RemoveVoteFromIssue` | Yes |
 | POST | `/api/issues/{id}/petition-body` | `GeneratePetitionBody` | Yes (rate: 10/hr) |
-| POST | `/api/issues/enhance-text` | `EnhanceText` | Yes (rate: 10/hr) |
+| POST | `/api/issues/enhance-text` | `EnhanceText` | Yes (rate: 10/min) |
 | POST | `/api/issues/draft-from-photos` | `DraftIssueFromPhotos` | Yes (rate: 3/min, 20/day) |
 
 Query (list): `page`, `pageSize`, `category`, `urgency`, `status`, `district`, `address`, `sortBy`, `sortDescending`

@@ -41,8 +41,9 @@ export default function EditIssueScreen() {
   );
   const suggestions = useFollowSuggestions(draft, suggestAuthorities);
   const enhancement = useEnhanceText({
-    fields: draft.fields,
+    draft,
     onReplace: (from, to) => dispatch({ type: 'textReplaced', from, to }),
+    onRestore: () => dispatch({ type: 'textRestored' }),
   });
 
   // ─── What is missing ──────────────────────────────────────────

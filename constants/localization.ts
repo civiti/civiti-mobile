@@ -466,7 +466,9 @@ export const Localization = {
     enhancedWithDetails:
       'Text îmbunătățit de AI, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
     undoEnhance: 'Revino la textul dinainte',
+    enhanceUndone: 'Textul dinainte este înapoi.',
     enhanceFailed: 'Îmbunătățirea a eșuat. Încearcă din nou.',
+    enhanceInterrupted: 'Ai modificat textul, așa că l-am lăsat cum e. Apasă din nou când ai terminat.',
     placeLabel: 'Loc',
     changePlace: 'Schimbă locul',
     authoritiesLabel: 'Autorități responsabile',

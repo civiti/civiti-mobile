@@ -30,7 +30,7 @@ export function EnhanceText({ enhancement, isAutofilling }: EnhanceTextProps) {
         <Button
           variant="secondary"
           size="small"
-          title={isEnhancing ? text.enhancing : text.enhance}
+          title={text.enhance}
           isLoading={isEnhancing}
           hitSlop={Spacing.xs}
           style={styles.button}

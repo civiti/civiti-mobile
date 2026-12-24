@@ -164,8 +164,41 @@ describe('another wording', () => {
     ]);
     const after = run([reword], before);
     expect(after.fields.description).toBe('Trotuarul este ocupat de mașini.');
-    expect(after).toEqual({ ...before, fields: after.fields });
+    expect(after).toEqual({
+      ...before,
+      fields: after.fields,
+      textsBefore: {
+        description: 'Mai multe mașini ocupă trotuarul.',
+        desiredOutcome: 'Eliberarea trotuarului.',
+      },
+    });
     expect(after.autofill?.unsureFields).toEqual(['urgency', 'description']);
+  });
+
+  it('can be taken back, also after a second one, for the texts that were replaced', () => {
+    const before = run([
+      autofilled,
+      { type: 'fieldEdited', change: { desiredOutcome: 'Scriu încă' } },
+    ]);
+    const second: DraftAction = {
+      type: 'textReplaced',
+      from: { description: 'Trotuarul este ocupat de mașini.', communityImpact: 'Neschimbat' },
+      to: { description: 'Nu se poate trece pe trotuar.', communityImpact: 'Neschimbat' },
+    };
+    const after = run([reword, second], before);
+    expect(after.fields.description).toBe('Nu se poate trece pe trotuar.');
+    expect(after.textsBefore).toEqual({ description: 'Mai multe mașini ocupă trotuarul.' });
+    expect(run([{ type: 'textRestored' }], after)).toEqual(before);
+  });
+
+  it.each<[string, DraftAction, boolean]>([
+    ['the user edits a text', { type: 'fieldEdited', change: { communityImpact: 'Pietonii' } }, false],
+    ['the photos are read again', autofilled, false],
+    ['the photo of the text is gone', { type: 'photoRemoved', id: 'a' }, false],
+    ['the user edits the title', { type: 'fieldEdited', change: { title: 'Trotuar' } }, true],
+  ])('when %s: can still be taken back?', (_, action, canUndo) => {
+    const draft = run([{ type: 'photoAdded', photo: photo('a') }, autofilled, reword, action]);
+    expect(draft.textsBefore != null).toBe(canUndo);
   });
 
   it('of a text of the AI goes with the photo, that of a text of the user stays', () => {

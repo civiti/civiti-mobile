@@ -569,14 +569,14 @@ it('keeps the field being typed in above the keyboard', async () => {
   await screen.findByText('Primăria S4');
 
   await tell('layout', text.autofilled, { layout: { height: 300 } });
-  // The end of the field, with some room, at the end of the 300 points that are left.
-  expect(scrollTo).toHaveBeenLastCalledWith({ y: 316, animated: true });
-  await tell('scroll', text.autofilled, { contentOffset: { x: 0, y: 316 } });
+  // The end of the field, with room for the button below it, at the end of the 300 points that are left.
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 352, animated: true });
+  await tell('scroll', text.autofilled, { contentOffset: { x: 0, y: 352 } });
 
   // The text got longer.
   height = 124;
   await tell('contentSizeChange', text.autofilled);
-  expect(scrollTo).toHaveBeenLastCalledWith({ y: 340, animated: true });
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 376, animated: true });
 
   // The start stays in sight when not all of it fits.
   height = 600;
@@ -914,6 +914,40 @@ describe('improving the text', () => {
     expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
   });
 
+  it('cannot be taken back by halves: an edit ends it for the closed part too', async () => {
+    jest.mocked(enhanceText).mockResolvedValue({
+      ...improved,
+      enhancedDesiredOutcome: 'Asfaltarea trecerii.',
+    });
+    await openAndWrite(withDetails);
+    await enhance();
+    await screen.findByText(text.enhancedWithDetails);
+    await type(text.descriptionLabel, `${improvedText} Ajutor!`);
+    expect(screen.queryByText(text.enhancedWithDetails)).toBeNull();
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+  });
+
+  it('can still be taken back after a look at the map', async () => {
+    await openAndWrite();
+    await enhance();
+    await screen.findByDisplayValue(improvedText);
+    await act(() => router.dismissTo('/new-issue/place'));
+    await act(() => router.navigate('/new-issue/details'));
+    await fireEvent.press(await screen.findByRole('button', { name: text.undoEnhance }));
+    expect(getDescription()).toBe(written);
+    expect(announce).toHaveBeenLastCalledWith(text.enhanceUndone);
+  });
+
+  it('does not count a space at the end as another text', async () => {
+    jest.mocked(enhanceText).mockResolvedValue({ ...improved, enhancedDesiredOutcome: 'Asfaltare' });
+    await openAndWrite({
+      ...withDetails,
+      fields: { ...withDetails.fields, desiredOutcome: 'Asfaltare ' },
+    });
+    await enhance();
+    expect(await screen.findByText(text.enhanced)).toBeOnTheScreen();
+  });
+
   it('leads back to the text of the user also after the second time', async () => {
     await openAndWrite();
     await enhance();
@@ -925,17 +959,46 @@ describe('improving the text', () => {
     expect(getDescription()).toBe(written);
   });
 
-  it('never replaces what is typed in the meantime', async () => {
+  it('stops when the user types in the meantime, and says so', async () => {
     const answer = later<EnhanceTextResponse>();
     jest.mocked(enhanceText).mockReturnValue(answer.promise);
+    await openAndWrite(withDetails);
+    await enhance();
+    expect(await screen.findByText(text.enhancing)).toBeOnTheScreen();
+    expect(enhanceButton()).toBeDisabled();
+    // The title is not part of it.
+    await type(text.titleLabel, 'Groapă adâncă');
+    expect(screen.getByText(text.enhancing)).toBeOnTheScreen();
+
+    await type(text.descriptionLabel, `${written} Și`);
+    expect(jest.mocked(enhanceText).mock.calls[0][1]?.aborted).toBe(true);
+    await type(text.descriptionLabel, `${written} Și mai adâncă.`);
+    expect(screen.getByText(text.enhanceInterrupted)).toBeOnTheScreen();
+    await act(async () => answer.resolve({ ...improved, enhancedDesiredOutcome: 'Altceva' }));
+    expect(getDescription()).toBe(`${written} Și mai adâncă.`);
+    expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
+    expect(enhanceButton()).toBeEnabled();
+
+    jest.mocked(enhanceText).mockResolvedValue(improved);
+    await enhance();
+    expect(await screen.findByText(text.enhanced)).toBeOnTheScreen();
+  });
+
+  it('forgets a failure once the text is another one', async () => {
+    jest.mocked(enhanceText).mockRejectedValue(new NetworkError());
     await openAndWrite();
     await enhance();
-    expect(await screen.findByRole('button', { name: text.enhancing })).toBeDisabled();
+    await screen.findByText(text.enhanceFailed);
     await type(text.descriptionLabel, `${written} Și mai adâncă.`);
-    await act(async () => answer.resolve(improved));
-    expect(getDescription()).toBe(`${written} Și mai adâncă.`);
-    expect(screen.queryByText(text.enhanced)).toBeNull();
-    expect(enhanceButton()).toBeEnabled();
+    expect(screen.queryByText(text.enhanceFailed)).toBeNull();
+
+    jest.mocked(enhanceText).mockResolvedValueOnce(improved);
+    await enhance();
+    await screen.findByText(text.enhanced);
+    await enhance();
+    await screen.findByText(text.enhanceFailed);
+    await fireEvent.press(screen.getByRole('button', { name: text.undoEnhance }));
+    expect(screen.queryByText(text.enhanceFailed)).toBeNull();
   });
 
   it.each([
@@ -949,11 +1012,11 @@ describe('improving the text', () => {
   ])('says each time that it did not work when it %s', async (_, respond, message) => {
     jest.mocked(enhanceText).mockImplementation(respond);
     await openAndWrite();
+    const getFailures = () => announce.mock.calls.filter(([said]) => said === message);
     for (const count of [1, 2]) {
       await enhance();
       expect(await screen.findByText(message)).toBeOnTheScreen();
-      await waitFor(() => expect(announce).toHaveBeenCalledTimes(count));
-      expect(announce).toHaveBeenLastCalledWith(message);
+      await waitFor(() => expect(getFailures()).toHaveLength(count));
     }
     expect(getDescription()).toBe(written);
     expect(screen.queryByRole('button', { name: text.undoEnhance })).toBeNull();
