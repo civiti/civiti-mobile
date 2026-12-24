@@ -90,8 +90,8 @@ export function PlaceNotices({
       {isOutside ? <ThemedText type="caption">{text.outsideArea}</ThemedText> : null}
 
       {isUnverified ? (
-        <>
-          <ThemedText type="caption" style={{ color: colors.error }}>
+        <View style={styles.failure}>
+          <ThemedText type="caption" style={[styles.failureText, { color: colors.error }]}>
             {text.addressFailed}
           </ThemedText>
           <Button
@@ -101,7 +101,7 @@ export function PlaceNotices({
             onPress={onRetry}
             hitSlop={Spacing.xs}
           />
-        </>
+        </View>
       ) : null}
 
       {locationProblem ? (
@@ -218,6 +218,18 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxs,
     borderRadius: BorderRadius.xs,
     borderCurve: 'continuous',
+  },
+  failure: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  // With less room than this, for example in large text, the button goes below.
+  failureText: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 140,
   },
   chips: {
     flexDirection: 'row',
