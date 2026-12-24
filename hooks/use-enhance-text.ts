@@ -166,8 +166,9 @@ export function useEnhanceText({ draft, onRequest, onReplace, onRestore }: Enhan
         if (!running.current.hasReadTexts) return;
         abort();
         reportProblem(text.enhanceInterrupted);
-      } else if (problem !== text.enhanceInterrupted) {
-        setProblem(null);
+      } else {
+        // This one stays, for the user who goes on typing.
+        setProblem((last) => (last === text.enhanceInterrupted ? last : null));
       }
     },
     /** What is on the screen now stays, whatever the AI still answers. */
