@@ -114,7 +114,7 @@ describe('the question about notifications', () => {
     await signIn();
     await pass(2000);
     await answer(text.permissionDeny);
-    expect(await wasAsked()).toBe('true');
+    expect(await wasAsked()).toBe('declined');
     await signIn();
     await pass(2000);
     expect(questions()).toHaveLength(2);
@@ -127,11 +127,27 @@ describe('the question about notifications', () => {
     await pass(2000);
     await answer(text.permissionAllow);
     expect(getAndStorePushToken).toHaveBeenCalledTimes(1);
-    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
     expect(await wasAsked()).toBe('true');
   });
 
-  it('registers later when the phone refused and its settings allow it by then', async () => {
+  it.each(['ios', 'android'] as const)('leaves %s unregistered after a no, also when the phone allows it', async (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    jest.mocked(hasNotificationPermission).mockResolvedValue(true);
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    await answer(text.permissionDeny);
+    await signIn();
+    await pass(2000);
+    platform.restore();
+    jest.mocked(hasNotificationPermission).mockResolvedValue(false);
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+    expect(questions()).toHaveLength(1);
+  });
+
+  it.each(['ios', 'android'] as const)('registers %s later when it refused and its settings allow it by then', async (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
     jest.mocked(requestNotificationPermission).mockResolvedValueOnce(false);
     const { unmount } = await renderRouter(app, { initialUrl: '/' });
     await signIn();
@@ -152,7 +168,8 @@ describe('the question about notifications', () => {
 
     jest.mocked(hasNotificationPermission).mockResolvedValueOnce(true);
     await startAgain();
-    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
+    platform.restore();
     // Nobody is asked twice.
     expect(questions()).toHaveLength(1);
     expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
@@ -180,7 +197,7 @@ describe('the question about notifications', () => {
     await renderRouter(app, { initialUrl: '/' });
     await signIn();
     await pass(2000);
-    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old');
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old', 'ana');
     expect(questions()).toHaveLength(0);
   });
 
@@ -206,7 +223,7 @@ describe('the question about notifications', () => {
       await pass(1500);
       expect(questions()).toHaveLength(1);
       await answer(text.permissionAllow);
-      expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+      expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
     });
 
     it('comes later when the flow is closed without a report', async () => {
@@ -225,7 +242,7 @@ describe('the question about notifications', () => {
       await pass(2000);
       expect(questions()).toHaveLength(1);
       await answer(text.permissionDeny);
-      expect(await wasAsked()).toBe('true');
+      expect(await wasAsked()).toBe('declined');
     });
 
     it('does not come over the camera of the next report', async () => {

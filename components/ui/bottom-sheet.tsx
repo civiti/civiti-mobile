@@ -2,10 +2,12 @@ import GorhomBottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
   type BottomSheetBackdropProps,
+  useBottomSheet,
 } from '@gorhom/bottom-sheet';
+import { useFocusEffect } from 'expo-router';
 import { forwardRef, useCallback, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { Keyboard, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { BackHandler, Keyboard, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Localization } from '@/constants/localization';
@@ -25,6 +27,21 @@ type ThemedBottomSheetProps = PropsWithChildren<{
   backdropPressBehavior?: 'close' | 'none' | 'collapse';
 }>;
 
+/** The back button of Android closes the open sheet, not the screen under it. */
+function BackButton({ closes }: { closes: boolean }) {
+  const { close } = useBottomSheet();
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (closes) close();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [closes, close]),
+  );
+  return null;
+}
+
 export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheetProps>(
   function ThemedBottomSheet({ snapPoints, contentStyle, onChange, onClose, enablePanDownToClose = true, backdropPressBehavior = 'close', children }, ref) {
     const surfaceColor = useThemeColor({}, 'surface');
@@ -32,7 +49,8 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
     const { bottom } = useSafeAreaInsets();
 
     // The library puts a closed sheet just below the window once, when it mounts. In a window
-    // that became taller, like a turned iPad, it would show, so a closed sheet is invisible.
+    // that became taller, like a turned iPad, it would show, so a closed sheet is invisible and has
+    // no backdrop.
     const [isVisible, setIsVisible] = useState(false);
     const showIfOpen = useCallback((index: number) => {
       if (index < 0) return;
@@ -78,7 +96,7 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
         onAnimate={(_from, to) => showIfOpen(to)}
         onClose={handleClose}
         containerStyle={!isVisible && styles.closed}
-        backdropComponent={renderBackdrop}
+        backdropComponent={isVisible ? renderBackdrop : undefined}
         backgroundStyle={[styles.background, { backgroundColor: surfaceColor }]}
         handleIndicatorStyle={[styles.handle, { backgroundColor: borderColor }]}
       >
@@ -93,6 +111,7 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
           ])}
           keyboardShouldPersistTaps="handled"
         >
+          {isVisible && <BackButton closes={enablePanDownToClose} />}
           {children}
         </BottomSheetScrollView>
       </GorhomBottomSheet>

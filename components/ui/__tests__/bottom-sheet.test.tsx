@@ -1,5 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react-native';
-import { Keyboard, StyleSheet, Text } from 'react-native';
+import { BackHandler, Keyboard, StyleSheet, Text } from 'react-native';
 
 import type { ReactNode } from 'react';
 
@@ -10,16 +10,19 @@ type SheetProps = {
   onChange: (index: number) => void;
   onClose: () => void;
   containerStyle: object;
+  backdropComponent?: object;
   accessible: boolean;
   children: ReactNode;
   contentContainerStyle: object;
 };
-const mockSheet = { props: {} as SheetProps };
+const mockSheet = { props: {} as SheetProps, close: jest.fn() };
+jest.mock('expo-router', () => ({ useFocusEffect: jest.requireActual('react').useEffect }));
 jest.mock('@gorhom/bottom-sheet', () => {
   const { View } = jest.requireActual('react-native');
   return {
     __esModule: true,
     BottomSheetBackdrop: () => null,
+    useBottomSheet: () => ({ close: mockSheet.close }),
     BottomSheetScrollView: ({ children, contentContainerStyle }: SheetProps) => (
       <View testID="measured" style={contentContainerStyle}>
         {children}
@@ -97,4 +100,34 @@ it('shows itself when it opens without an animation', async () => {
   await act(() => mockSheet.props.onChange(0));
   expect(getStyle()?.opacity).not.toBe(0);
   expect(onChange).toHaveBeenCalledWith(0);
+});
+
+// The backdrop of a closed sheet would darken a window that became taller, and take its taps.
+it('has a backdrop only while it is open', async () => {
+  await render(<ThemedBottomSheet>{null}</ThemedBottomSheet>);
+  expect(mockSheet.props.backdropComponent).toBeUndefined();
+  await act(() => mockSheet.props.onAnimate(-1, 0));
+  expect(mockSheet.props.backdropComponent).toBeDefined();
+  await act(() => mockSheet.props.onClose());
+  expect(mockSheet.props.backdropComponent).toBeUndefined();
+});
+
+it.each([
+  ['closes the sheet', true, 1],
+  ['does nothing when the sheet needs an answer', false, 0],
+])('the back button of Android %s, and leaves the screen alone', async (_name, canClose, times) => {
+  mockSheet.close.mockClear();
+  type Listener = Parameters<typeof BackHandler.addEventListener>[1];
+  const listeners = new Set<Listener>();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+    listeners.add(listener);
+    return { remove: () => listeners.delete(listener) };
+  });
+  await render(<ThemedBottomSheet enablePanDownToClose={canClose}>{null}</ThemedBottomSheet>);
+  expect(listeners.size).toBe(0);
+  await act(() => mockSheet.props.onAnimate(-1, 0));
+  expect([...listeners].map((listener) => listener({} as never))).toEqual([true]);
+  expect(mockSheet.close).toHaveBeenCalledTimes(times);
+  await act(() => mockSheet.props.onClose());
+  expect(listeners.size).toBe(0);
 });

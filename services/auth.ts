@@ -1,4 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/constants/api';
+import { LAST_LINK_CODE_KEY } from '@/constants/storage-keys';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -184,6 +186,13 @@ async function performNativeAppleSignIn() {
   return { data: data.session, error: sessionError };
 }
 
+let hasOpenBrowserSignIn = false;
+
+/** Whether a sign-in in the browser is still running, up to the session it ends with. */
+export function isBrowserSignInOpen(): boolean {
+  return hasOpenBrowserSignIn;
+}
+
 /**
  * Opens a browser-based OAuth flow and exchanges the result for a Supabase session.
  * Uses SFAuthenticationSession (iOS) / Chrome Custom Tabs (Android).
@@ -206,6 +215,7 @@ export async function performOAuthSignIn(provider: 'google' | 'apple') {
       };
     }
   }
+  hasOpenBrowserSignIn = true;
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -255,7 +265,20 @@ export async function performOAuthSignIn(provider: 'google' | 'apple') {
       data: null,
       error: err instanceof Error ? err : new Error('OAuth sign-in failed'),
     };
+  } finally {
+    hasOpenBrowserSignIn = false;
   }
+}
+
+/** Longer than Supabase takes from making an account to its first sign-in, which is seconds. */
+const FIRST_SIGN_IN_MS = 60_000;
+
+/**
+ * Whether this sign-in made the account. Both times are Supabase's, so the phone's clock doesn't
+ * matter. When one is missing the account counts as existing, which keeps what it has saved.
+ */
+export function isNewAccount(user: User): boolean {
+  return Date.parse(user.last_sign_in_at ?? '') - Date.parse(user.created_at) < FIRST_SIGN_IN_MS;
 }
 
 /** Whether this phone can ask the user to confirm with Apple before their account is deleted. */
@@ -314,9 +337,22 @@ export function resetPassword(email: string) {
 /**
  * Signs in with the code from a reset link, to choose a new password. A code can be tried once,
  * and only on the phone that asked for the link.
+ *
+ * `isReset` is false when there is no password to choose: the code ended a Google sign-in, which has
+ * the same address and can start the app afresh on Android, or it was tried before.
  */
-export function signInWithResetCode(code: string) {
-  return supabase.auth.exchangeCodeForSession(code);
+export async function signInWithResetCode(code: string) {
+  // Android opens the app again with the link that first started it, even days later. Trying its
+  // code once more would also make a newer link useless.
+  if ((await AsyncStorage.getItem(LAST_LINK_CODE_KEY).catch(() => null)) === code) {
+    return { error: null, isReset: false };
+  }
+  await AsyncStorage.setItem(LAST_LINK_CODE_KEY, code).catch(() => undefined);
+
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  // auth-js remembers what it asked the code for. Its types leave this out.
+  const { redirectType } = data as { redirectType?: string | null };
+  return { error, isReset: redirectType === 'PASSWORD_RECOVERY' };
 }
 
 export function updatePassword(newPassword: string) {

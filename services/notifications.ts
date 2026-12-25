@@ -111,7 +111,7 @@ export function getOrCreateDeviceId(): Promise<string | null> {
   return deviceIdPromise;
 }
 
-export async function registerPushTokenWithBackend(token: string): Promise<void> {
+export async function registerPushTokenWithBackend(token: string, userId: string): Promise<void> {
   const os = Platform.OS;
   if (os !== 'ios' && os !== 'android') {
     console.warn('[notifications] registerPushTokenWithBackend called on unsupported platform:', os);
@@ -122,7 +122,7 @@ export async function registerPushTokenWithBackend(token: string): Promise<void>
     method: 'POST',
     body: deviceId ? { token, platform: os, deviceId } : { token, platform: os },
   });
-  await markTokenRegistered();
+  await markTokenRegistered(userId);
 }
 
 export async function deregisterPushToken(token: string): Promise<void> {
@@ -146,17 +146,18 @@ export async function deregisterAndCleanupPushToken(): Promise<void> {
   if (deregisterError) throw deregisterError;
 }
 
-export async function markTokenRegistered(): Promise<void> {
+async function markTokenRegistered(userId: string): Promise<void> {
   try {
-    await AsyncStorage.setItem(PUSH_TOKEN_REGISTERED_KEY, 'true');
+    await AsyncStorage.setItem(PUSH_TOKEN_REGISTERED_KEY, userId);
   } catch (error) {
     console.warn('[notifications] Failed to persist token-registered flag:', error);
   }
 }
 
-export async function isTokenRegistered(): Promise<boolean> {
+/** Whether this phone gets the notifications of this user, and not of who was signed in before. */
+export async function isTokenRegistered(userId: string): Promise<boolean> {
   try {
-    return (await AsyncStorage.getItem(PUSH_TOKEN_REGISTERED_KEY)) === 'true';
+    return (await AsyncStorage.getItem(PUSH_TOKEN_REGISTERED_KEY)) === userId;
   } catch (error) {
     console.warn('[notifications] Failed to read token-registered flag:', error);
     return false;

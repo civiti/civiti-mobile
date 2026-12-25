@@ -85,3 +85,45 @@ it('loads them once more, for nobody, when the session ends', async () => {
   expect(asked).toEqual(['anonymous']);
   expect(client.getQueryData(['user', 'profile'])).toBeUndefined();
 });
+
+it('forgets what belongs to one account when another one signs in over it', async () => {
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  const sessionOf = (id: string) => ({ access_token: id, user: { id } });
+  jest.mocked(getSession).mockResolvedValue({ data: { session: sessionOf('ana') }, error: null } as never);
+  globalThis.fetch = jest.fn(async (_url, init) => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify(init.headers.Authorization ?? 'nobody'),
+  })) as never;
+  function Profile() {
+    const { data } = useQuery({
+      queryKey: ['user', 'profile'],
+      queryFn: () => apiClient<string>('/user/profile', { authOptional: true }),
+      staleTime: 300_000,
+    });
+    return <Text>{data ?? 'loading'}</Text>;
+  }
+  await render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}>
+      <AuthProvider>
+        <Issues />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Bearer ana');
+  await screen.unmount();
+
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  client.setQueryData(['user', 'profile'], 'profile of ana');
+  await render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Profile />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  await act(async () => undefined);
+  expect(screen.getByText('profile of ana')).toBeTruthy();
+  await act(async () => mockAuth.tell('SIGNED_IN', sessionOf('ion')));
+  expect(await screen.findByText('Bearer ion')).toBeTruthy();
+});

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,6 +36,7 @@ const RESIDENCE_OPTIONS = [
 export default function RegisterProfileScreen() {
   // `next` is set when signing up was only a stop on the way to reporting.
   const { displayName, next } = useLocalSearchParams<{ displayName: string; next?: string }>();
+  const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const backgroundColor = useThemeColor({}, 'background');
   const errorColor = useThemeColor({}, 'error');
@@ -77,6 +79,8 @@ export default function RegisterProfileScreen() {
 
       try {
         await createUserProfile(payload);
+        // Profil may have loaded it as soon as the session was there, before it had this name.
+        void queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
         if (next === 'new-issue') router.replace('/new-issue');
         // Replacing would leave a second copy of the tabs to swipe back to.
         else router.dismissTo('/');
@@ -88,6 +92,7 @@ export default function RegisterProfileScreen() {
       }
     },
     [
+      queryClient,
       displayName,
       next,
       district,

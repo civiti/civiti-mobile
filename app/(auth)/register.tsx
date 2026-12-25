@@ -28,9 +28,7 @@ import { EMAIL_REGEX, MIN_PASSWORD_LENGTH } from '@/constants/validation';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
-import { getUserProfile } from '@/services/user';
-import { getErrorMessage } from '@/utils/error-message';
+import { isNewAccount, performOAuthSignIn, signOut, signUp } from '@/services/auth';
 
 export default function RegisterScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -57,8 +55,8 @@ export default function RegisterScreen() {
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [termsLoading, setTermsLoading] = useState(false);
 
-  // The name Google or Apple gave, for when none is typed
-  const pendingOAuthNameRef = useRef<string>('');
+  // Who signed in with Google or Apple. `name` is what they gave, for when none is typed.
+  const accountRef = useRef({ id: '', name: '', isNew: false });
 
   const anyLoading = isLoading || oauthLoading !== null || termsLoading;
 
@@ -147,8 +145,15 @@ export default function RegisterScreen() {
           setError(Localization.auth.errors.oauthFailed);
         } else if (data) {
           // OAuth succeeded — show terms confirmation before proceeding
-          const accountName: unknown = data.user.user_metadata.full_name;
-          pendingOAuthNameRef.current = typeof accountName === 'string' ? accountName.trim() : '';
+          const { id, user_metadata: metadata } = data.user;
+          const name: unknown = metadata.full_name;
+          accountRef.current = {
+            id,
+            name: typeof name === 'string' ? name.trim() : '',
+            // It stays new when the person signs in once more, after typing a missing name.
+            isNew:
+              isNewAccount(data.user) || (accountRef.current.isNew && accountRef.current.id === id),
+          };
           termsSheetRef.current?.expand();
         }
         // data=null + error=null means user cancelled — do nothing
@@ -162,33 +167,21 @@ export default function RegisterScreen() {
     [],
   );
 
-  const handleTermsAccept = useCallback(async () => {
-    let name = displayName.trim();
-    if (!name) {
-      // The next screen saves this name, so an account that already exists must keep its own.
-      setTermsLoading(true);
-      try {
-        const { displayName: publicName, email: accountEmail } = await getUserProfile();
-        // Without a name from Google or Apple, the server makes one from the email address.
-        const isMadeFromEmail = publicName === accountEmail?.split('@')[0];
-        name = (!isMadeFromEmail && publicName) || pendingOAuthNameRef.current;
-      } catch (err) {
-        console.warn('[auth] Failed to load the profile after OAuth sign-up:', err);
-        Alert.alert(getErrorMessage(err));
-        return;
-      } finally {
-        setTermsLoading(false);
-      }
-    }
+  const handleTermsAccept = useCallback(() => {
     termsSheetRef.current?.close();
+    const { name: accountName, isNew } = accountRef.current;
+    if (!isNew) {
+      // The next screen would replace the public name, the place and the choices already saved.
+      if (next === 'new-issue') router.replace('/new-issue');
+      else router.dismissTo('/');
+      return;
+    }
+    const name = displayName.trim() || accountName;
     if (!name) {
       setError(Localization.register.errors.displayNameRequired);
       return;
     }
-    router.push({
-      pathname: '/register-profile',
-      params: { displayName: name, next },
-    });
+    router.push({ pathname: '/register-profile', params: { displayName: name, next } });
   }, [displayName, next]);
 
   const handleTermsDecline = useCallback(async () => {

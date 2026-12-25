@@ -71,8 +71,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session?.user.id;
   const loadedFor = useRef(userId);
   useEffect(() => {
-    if (loadedFor.current === userId) return;
+    const previousId = loadedFor.current;
+    if (previousId === userId) return;
     loadedFor.current = userId;
+    // A reset link can sign in another account without signing out the first.
+    if (previousId && userId) {
+      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'issues' });
+    }
     void queryClient
       .cancelQueries({ queryKey: ['issues'] })
       .then(() => queryClient.invalidateQueries({ queryKey: ['issues'] }));

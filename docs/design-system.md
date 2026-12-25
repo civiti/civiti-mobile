@@ -190,7 +190,7 @@ White bg + top border platinum · active: `orangeWeb` · inactive: `oxfordBlue50
 
 ### Sticky Bottom Bar (Issue Detail, Report Form)
 
-Surface bg · top border 1px platinum · padding `lg`/`md` · safe area bottom inset. Issue detail: vote button left, "Trimite Email" primary CTA right.
+Surface bg · top border 1px platinum · padding `lg`/`md` · safe area bottom inset. Issue detail: vote button left, comment field and send button right.
 
 ## Layout
 

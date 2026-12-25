@@ -16,9 +16,9 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@/services/auth', () => ({ signInWithResetCode: jest.fn(), updatePassword: jest.fn() }));
 
 const text = Localization.resetPassword;
-const openLink = async (code: string | undefined, error: object | null = null) => {
+const openLink = async (code: string | undefined, error: object | null = null, isReset = !error) => {
   mockParams = { code };
-  jest.mocked(signInWithResetCode).mockResolvedValue({ data: {}, error } as never);
+  jest.mocked(signInWithResetCode).mockResolvedValue({ error, isReset } as never);
   await render(<ResetPasswordScreen />);
   await act(async () => undefined);
 };
@@ -70,4 +70,11 @@ it('keeps the form when the used link is opened again', async () => {
   await screen.rerender(<ResetPasswordScreen />);
   expect(screen.queryByText(text.invalidLink)).toBeNull();
   expect(screen.getByLabelText(text.newPasswordLabel).props.value).toBe('parola-noua');
+});
+
+it('goes home without a form when there is no password to choose', async () => {
+  await openLink('code-1', null, false);
+  expect(router.dismissTo).toHaveBeenCalledWith('/');
+  expect(screen.queryByLabelText(text.newPasswordLabel)).toBeNull();
+  expect(screen.queryByText(text.invalidLink)).toBeNull();
 });

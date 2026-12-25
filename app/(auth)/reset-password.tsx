@@ -44,8 +44,13 @@ export default function ResetPasswordScreen() {
     if (!code || triedCode.current === code) return;
     triedCode.current = code;
     signInWithResetCode(code)
-      .then(({ error: linkError }) => {
+      .then(({ error: linkError, isReset }) => {
         if (linkError) console.warn('[auth] Reset link refused:', linkError.message);
+        else if (!isReset) {
+          // A Google sign-in that worked, or a link from before.
+          router.dismissTo('/');
+          return;
+        }
         setChecked({ code, isValid: !linkError });
       })
       .catch((err) => {

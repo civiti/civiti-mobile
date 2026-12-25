@@ -103,7 +103,9 @@ export function useNotificationBadge(): NotificationBadgeValue {
 
 // ── When to ask ──
 
-/** Kept instead of 'true' when the user agreed in the app but refused in the phone's own question. */
+// The answer that is kept. 'true' is a yes, but older versions kept it after any answer.
+const DECLINED_IN_APP = 'declined';
+/** The user agreed in the app but refused in the phone's own question. */
 const REFUSED_IN_SYSTEM = 'refused';
 
 /** Long enough to see that the report was sent, before the question covers it. */
@@ -164,6 +166,7 @@ export function useNotifications(): NotificationBadgeValue {
     }
 
     let cancelled = false;
+    const userId = session.user.id;
 
     const setup = async () => {
       // A push token minted by a previous Expo Go session must never linger server-side —
@@ -189,9 +192,9 @@ export function useNotifications(): NotificationBadgeValue {
       const existing = await getStoredPushToken();
       if (cancelled) return;
       if (existing) {
-        if (!(await isTokenRegistered())) {
+        if (!(await isTokenRegistered(userId))) {
           try {
-            await registerPushTokenWithBackend(existing);
+            await registerPushTokenWithBackend(existing, userId);
           } catch (err) {
             console.warn('[notifications] Backend registration retry failed:', err);
           }
@@ -207,14 +210,14 @@ export function useNotifications(): NotificationBadgeValue {
         },
       );
       if (cancelled) return;
-      // Older Android versions allow notifications without asking, so a no in the app stays a no.
-      if (asked === 'true' && Platform.OS === 'android') return;
+      // Older Android versions allow notifications without asking, so there a 'true' may be a no.
+      if (asked === DECLINED_IN_APP || (asked === 'true' && Platform.OS === 'android')) return;
       if (asked) {
         // The phone asks only once, but its settings may allow notifications by now.
         try {
           if (!(await hasNotificationPermission()) || cancelled) return;
           const token = await getAndStorePushToken();
-          if (token) await registerPushTokenWithBackend(token);
+          if (token) await registerPushTokenWithBackend(token, userId);
         } catch (err) {
           console.warn('[notifications] Registration after a change in settings failed:', err);
         }
@@ -245,7 +248,7 @@ export function useNotifications(): NotificationBadgeValue {
               if (cancelled) return;
               void AsyncStorage.setItem(
                 PUSH_PERMISSION_ASKED_KEY,
-                'true',
+                DECLINED_IN_APP,
               ).catch((err: unknown) => {
                 console.warn('[notifications] Failed to persist permission-asked flag:', err);
               });
@@ -276,7 +279,7 @@ export function useNotifications(): NotificationBadgeValue {
                 const token = await getAndStorePushToken();
                 if (token) {
                   try {
-                    await registerPushTokenWithBackend(token);
+                    await registerPushTokenWithBackend(token, userId);
                   } catch (err) {
                     console.warn('[notifications] Backend registration failed:', err);
                     // Don't set asked flag — allow retry on next sign-in
