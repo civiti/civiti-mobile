@@ -30,6 +30,7 @@ import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
 import { getUserProfile } from '@/services/user';
+import { getErrorMessage } from '@/utils/error-message';
 
 export default function RegisterScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -159,24 +160,28 @@ export default function RegisterScreen() {
   );
 
   const handleTermsAccept = useCallback(async () => {
-    let name = displayName.trim() || pendingOAuthNameRef.current;
+    let name = displayName.trim();
     if (!name) {
-      setError(Localization.register.errors.displayNameRequired);
-      termsSheetRef.current?.close();
-      return;
-    }
-    if (!displayName.trim()) {
-      // Someone who already has an account may have chosen another public name.
+      // The next screen saves this name, so an account that already exists must keep its own.
       setTermsLoading(true);
       try {
-        name = (await getUserProfile()).displayName || name;
+        const { displayName: publicName, email: accountEmail } = await getUserProfile();
+        // Without a name from Google or Apple, the server makes one from the email address.
+        const isMadeFromEmail = publicName === accountEmail?.split('@')[0];
+        name = (!isMadeFromEmail && publicName) || pendingOAuthNameRef.current;
       } catch (err) {
         console.warn('[auth] Failed to load the profile after OAuth sign-up:', err);
+        Alert.alert(getErrorMessage(err));
+        return;
       } finally {
         setTermsLoading(false);
       }
     }
     termsSheetRef.current?.close();
+    if (!name) {
+      setError(Localization.register.errors.displayNameRequired);
+      return;
+    }
     router.push({
       pathname: '/register-profile',
       params: { displayName: name, next },

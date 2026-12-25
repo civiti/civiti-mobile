@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, Stack } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
-import { Alert, Text, type AlertButton } from 'react-native';
+import { Alert, Platform, Text, type AlertButton } from 'react-native';
 
 import { Localization } from '@/constants/localization';
 import { PUSH_PERMISSION_ASKED_KEY } from '@/constants/storage-keys';
@@ -156,6 +156,22 @@ describe('the question about notifications', () => {
     // Nobody is asked twice.
     expect(questions()).toHaveLength(1);
     expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ios', 1],
+    ['android', 0],
+  ] as const)('after an answer kept by an older version, looks at the settings of %s', async (os, times) => {
+    // Older Android versions allow notifications without asking, so there the no counts.
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    await AsyncStorage.setItem(PUSH_PERMISSION_ASKED_KEY, 'true');
+    jest.mocked(hasNotificationPermission).mockResolvedValueOnce(true);
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    platform.restore();
+    expect(getAndStorePushToken).toHaveBeenCalledTimes(times);
+    expect(questions()).toHaveLength(0);
   });
 
   it('is not needed on a phone that is already registered', async () => {

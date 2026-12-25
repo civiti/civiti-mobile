@@ -206,8 +206,10 @@ export function useNotifications(): NotificationBadgeValue {
           return null;
         },
       );
-      if (asked === 'true' || cancelled) return;
-      if (asked === REFUSED_IN_SYSTEM) {
+      if (cancelled) return;
+      // Older Android versions allow notifications without asking, so a no in the app stays a no.
+      if (asked === 'true' && Platform.OS === 'android') return;
+      if (asked) {
         // The phone asks only once, but its settings may allow notifications by now.
         try {
           if (!(await hasNotificationPermission()) || cancelled) return;

@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Alert } from 'react-native';
 
 import RegisterScreen from '@/app/(auth)/register';
 import { Localization } from '@/constants/localization';
 import { performOAuthSignIn } from '@/services/auth';
+import { NetworkError } from '@/services/errors';
 import { getUserProfile } from '@/services/user';
 
 jest.mock('expo-router', () => ({
@@ -25,35 +27,61 @@ jest.mock('@/components/ui/bottom-sheet', () => ({
 }));
 
 const text = Localization.register;
-/** The server makes the profile of a new account with the name from Google or Apple. */
-const signInAs = async (fullName: string | undefined, typedName?: string, publicName = fullName) => {
-  jest.mocked(getUserProfile).mockResolvedValue({ displayName: publicName } as never);
+type Names = { typed?: string; account?: string; public?: string };
+const signInAndAccept = async (names: Names) => {
+  // The server makes the profile of a new account, if need be with a name from the email address.
+  const displayName = names.public ?? names.account ?? 'ana.pop';
+  jest.mocked(getUserProfile).mockResolvedValue({ displayName, email: 'ana.pop@x.ro' } as never);
   jest
     .mocked(performOAuthSignIn)
-    .mockResolvedValue({ data: { user: { user_metadata: { full_name: fullName } } }, error: null } as never);
+    .mockResolvedValue({ data: { user: { user_metadata: { full_name: names.account } } }, error: null } as never);
   await render(<RegisterScreen />);
-  if (typedName) await fireEvent.changeText(screen.getByLabelText(text.displayNameLabel), typedName);
+  if (names.typed) await fireEvent.changeText(screen.getByLabelText(text.displayNameLabel), names.typed);
   await fireEvent.press(screen.getByText(Localization.auth.googleSignIn));
   await act(async () => undefined);
+  await accept();
+};
+const accept = async () => {
   await fireEvent.press(screen.getByRole('button', { name: text.termsPromptAccept }));
   await act(async () => undefined);
 };
-beforeEach(() => jest.clearAllMocks());
-
-it.each([
-  ['the name from Google', undefined, undefined, 'Ana Pop'],
-  ['the typed name', 'Ani', 'Anișoara', 'Ani'],
-  ['the public name that an existing account already has', undefined, 'Ani', 'Ani'],
-])('continues with %s', async (_name, typedName, publicName, expected) => {
-  await signInAs('Ana Pop', typedName, publicName);
+const expectToContinueAs = (displayName: string) =>
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/register-profile',
-    params: { displayName: expected, next: undefined },
+    params: { displayName, next: undefined },
   });
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
-it('asks for a name when the account has none', async () => {
-  await signInAs(undefined);
+it.each<[string, Names, string]>([
+  ['the name from Google', { account: 'Ana Pop' }, 'Ana Pop'],
+  ['the typed name', { typed: 'Ani', account: 'Ana Pop', public: 'Anișoara' }, 'Ani'],
+  ['the public name that an account already has', { account: 'Ana Pop', public: 'Ani' }, 'Ani'],
+  ['that public name also when Apple gives none', { public: 'Ani' }, 'Ani'],
+  ['the name from Google, not one from the email', { account: 'Ana Pop', public: 'ana.pop' }, 'Ana Pop'],
+])('continues with %s', async (_name, names, expected) => {
+  await signInAndAccept(names);
+  expectToContinueAs(expected);
+});
+
+it('asks for a name when there is only the email address', async () => {
+  await signInAndAccept({});
   expect(screen.getByText(text.errors.displayNameRequired)).toBeTruthy();
   expect(router.push).not.toHaveBeenCalled();
+});
+
+it('waits for the public name instead of replacing it when the profile does not load', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await signInAndAccept({ account: 'Ana Pop', public: 'Ani' });
+  jest.mocked(router.push).mockClear();
+
+  jest.mocked(getUserProfile).mockRejectedValueOnce(new NetworkError());
+  await accept();
+  expect(alert).toHaveBeenCalledWith(Localization.errors.noConnection);
+  expect(router.push).not.toHaveBeenCalled();
+
+  await accept();
+  expectToContinueAs('Ani');
 });
