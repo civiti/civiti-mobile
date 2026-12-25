@@ -170,7 +170,6 @@ export const Localization = {
     authoritiesCount: 'Autorități',
     share: 'Distribuie',
     openInMaps: 'Deschide în hărți',
-    sendEmail: 'Trimite Email',
     photoAlt: 'Fotografia problemei',
     vote: 'Votează',
     voteRemove: 'Retrage votul',

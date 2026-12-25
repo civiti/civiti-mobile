@@ -8,7 +8,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  type ScrollViewInstance,
   Share,
   StyleSheet,
   View,
@@ -26,7 +25,6 @@ import { PhotoGallery } from '@/components/photo-gallery';
 import { ReportSheet, type ReportSheetRef, type ReportTarget } from '@/components/report-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { VoteButton } from '@/components/vote-button';
-import { Button } from '@/components/ui/button';
 import type { BottomSheetMethods } from '@/components/ui/bottom-sheet';
 import { CategoryBadge } from '@/components/ui/category-badge';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -407,8 +405,6 @@ function StickyBottomBar({
   issueId,
   hasVoted,
   voteCount,
-  onEmailCta,
-  emailDisabled,
   replyingTo,
   onClearReply,
   onReplySuccess,
@@ -416,8 +412,6 @@ function StickyBottomBar({
   issueId: string;
   hasVoted: boolean;
   voteCount: number;
-  onEmailCta: () => void;
-  emailDisabled: boolean;
   replyingTo: CommentResponse | null;
   onClearReply: () => void;
   onReplySuccess: (parentCommentId: string) => void;
@@ -437,20 +431,8 @@ function StickyBottomBar({
         },
       ]}
     >
-      {/* Top row: vote + email CTA */}
-      <View style={styles.bottomBarTopRow}>
-        <VoteButton issueId={issueId} hasVoted={hasVoted} voteCount={voteCount} />
-        <Button
-          title={Localization.detail.sendEmail}
-          variant="primary"
-          onPress={onEmailCta}
-          disabled={emailDisabled}
-          style={styles.ctaButton}
-        />
-      </View>
-
-      {/* Bottom row: comment input */}
       <CommentInputBar
+        leading={<VoteButton issueId={issueId} hasVoted={hasVoted} voteCount={voteCount} />}
         issueId={issueId}
         replyingTo={replyingTo}
         onClearReply={onClearReply}
@@ -485,8 +467,6 @@ export default function IssueDetailScreen() {
   const insets = useSafeAreaInsets();
   const background = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
-  const scrollViewRef = useRef<ScrollViewInstance>(null);
-  const authoritiesYRef = useRef(0);
 
   const { requireAuth, user } = useAuth();
   const { data: issue, isLoading, isError, error, refetch } = useIssueDetail(id);
@@ -682,21 +662,6 @@ export default function IssueDetailScreen() {
     }
   }, [issue]);
 
-  const handleScrollToAuthorities = useCallback(() => {
-    scrollViewRef.current?.scrollTo({
-      y: authoritiesYRef.current,
-      animated: true,
-    });
-  }, []);
-
-  const handleAuthoritiesLayout = useCallback(
-    (event: { nativeEvent: { layout: { y: number } } }) => {
-      authoritiesYRef.current = event.nativeEvent.layout.y;
-    },
-    [],
-  );
-
-  // Email flow: triggered from authority card or bottom bar CTA
   const handleSendEmail = useCallback(
     (authority: IssueAuthorityResponse) => {
       if (!issue || !authority.email) return;
@@ -721,19 +686,6 @@ export default function IssueDetailScreen() {
     },
     [issue, requireAuth],
   );
-
-  // Bottom bar CTA: single authority → send directly, multiple → scroll to section
-  const handleEmailCta = useCallback(() => {
-    if (!issue) return;
-    const authorities = issue.authorities ?? [];
-    const withEmail = authorities.filter((a) => a.email);
-    if (withEmail.length === 0) return;
-    if (withEmail.length === 1) {
-      handleSendEmail(withEmail[0]);
-    } else {
-      handleScrollToAuthorities();
-    }
-  }, [issue, handleSendEmail, handleScrollToAuthorities]);
 
   const handleEmailConfirm = useCallback(() => {
     emailPromptRef.current?.close();
@@ -772,7 +724,6 @@ export default function IssueDetailScreen() {
   const photos = issue.photos ?? [];
   const authorities = issue.authorities ?? [];
   const hasVoted = issue.hasVoted ?? false;
-  const hasAuthorityWithEmail = authorities.some((a) => a.email);
 
   return (
     <KeyboardAvoidingView
@@ -780,7 +731,6 @@ export default function IssueDetailScreen() {
       behavior="padding"
     >
       <ScrollView
-        ref={scrollViewRef}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -831,12 +781,10 @@ export default function IssueDetailScreen() {
 
         {/* Authorities */}
         {authorities.length > 0 ? (
-          <View onLayout={handleAuthoritiesLayout}>
-            <AuthoritiesSection
-              authorities={authorities}
-              onSendEmail={handleSendEmail}
-            />
-          </View>
+          <AuthoritiesSection
+            authorities={authorities}
+            onSendEmail={handleSendEmail}
+          />
         ) : null}
 
         {/* Comments */}
@@ -859,13 +807,11 @@ export default function IssueDetailScreen() {
 
       </ScrollView>
 
-      {/* Sticky Bottom Bar — combined vote/email + comment input */}
+      {/* Sticky Bottom Bar — vote + comment input */}
       <StickyBottomBar
         issueId={issue.id}
         hasVoted={hasVoted}
         voteCount={issue.communityVotes}
-        onEmailCta={handleEmailCta}
-        emailDisabled={!hasAuthorityWithEmail}
         replyingTo={replyingTo}
         onClearReply={handleClearReply}
         onReplySuccess={handleReplySuccess}
@@ -977,14 +923,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.md,
     borderTopWidth: 1,
     gap: Spacing.sm,
-  },
-  bottomBarTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  ctaButton: {
-    flex: 1,
   },
   backButtonError: {
     width: 44,

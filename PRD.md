@@ -95,9 +95,11 @@ Scrollable stacked layout with **sticky bottom action bar**.
 8. **Authorities** — List of authorities, each showing: name, email, "Trimite email" button (see Email Campaign Flow)
 9. **Comments** — Inline section (see Comments System below)
 
-**Sticky bottom bar**:
+**Sticky bottom bar** — one row:
 - **Left**: Vote button — heart icon + `{communityVotes}` count. Filled heart if `hasVoted`, outline if not. Tap toggles vote with optimistic UI (spring animation 1.0→1.3→1.0). Calls `POST /api/issues/{id}/vote` or `DELETE` to remove. Requires auth.
-- **Right**: "Trimite Email" primary CTA — scrolls to authority section or opens email flow if single authority.
+- **Right**: Comment field and send button (see Comments System below)
+
+Emails are sent only with the button of each authority. A second button in this bar did nothing visible when the report had several authorities.
 
 **Share button**: Top-right header action. Opens OS share sheet with: `"Ajută-ne să rezolvăm: {title}\n{description (truncated)}\nhttps://civiti.ro/issue/{id}"`
 

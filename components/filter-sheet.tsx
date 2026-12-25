@@ -1,4 +1,3 @@
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -36,6 +35,8 @@ const SORT_OPTIONS = [
 ];
 
 const DEFAULT_SORT_KEY = 'createdAt_desc';
+
+const SNAP_POINTS = ['75%'];
 
 // ─── Helpers ────────────────────────────────────────────────────
 
@@ -146,75 +147,73 @@ export function FilterSheet({ sheetRef, appliedFilters, onApply }: FilterSheetPr
   }, [onApply, sheetRef]);
 
   return (
-    <ThemedBottomSheet ref={sheetRef}>
-      <BottomSheetScrollView contentContainerStyle={styles.content}>
-        {/* Title */}
-        <ThemedText type="h2">{Localization.filter.title}</ThemedText>
+    <ThemedBottomSheet ref={sheetRef} snapPoints={SNAP_POINTS} contentStyle={styles.content}>
+      {/* Title */}
+      <ThemedText type="h2">{Localization.filter.title}</ThemedText>
 
-        {/* Category */}
-        <View style={styles.section}>
-          <ThemedText type="label">{Localization.filter.categoryLabel}</ThemedText>
-          {categoriesLoading ? (
-            <SkeletonBlock height={36} />
-          ) : categoriesError ? (
-            <ThemedText
-              type="caption"
-              lightColor={Colors.light.textSecondary}
-              darkColor={Colors.dark.textSecondary}
-            >
-              {Localization.errors.generic}
-            </ThemedText>
-          ) : (
-            <View style={styles.chipEdgeBleed}>
-              <ChipSelector
-                options={categoryOptions}
-                selectedValues={draft.category ? [draft.category] : []}
-                onSelectionChange={handleCategoryChange}
-              />
-            </View>
-          )}
-        </View>
-
-        {/* Urgency */}
-        <View style={styles.section}>
-          <ThemedText type="label">{Localization.filter.urgencyLabel}</ThemedText>
+      {/* Category */}
+      <View style={styles.section}>
+        <ThemedText type="label">{Localization.filter.categoryLabel}</ThemedText>
+        {categoriesLoading ? (
+          <SkeletonBlock height={36} />
+        ) : categoriesError ? (
+          <ThemedText
+            type="caption"
+            lightColor={Colors.light.textSecondary}
+            darkColor={Colors.dark.textSecondary}
+          >
+            {Localization.errors.generic}
+          </ThemedText>
+        ) : (
           <View style={styles.chipEdgeBleed}>
             <ChipSelector
-              options={URGENCY_OPTIONS}
-              selectedValues={draft.urgency ? [draft.urgency] : []}
-              onSelectionChange={handleUrgencyChange}
+              options={categoryOptions}
+              selectedValues={draft.category ? [draft.category] : []}
+              onSelectionChange={handleCategoryChange}
             />
           </View>
-        </View>
+        )}
+      </View>
 
-        {/* Status */}
-        <View style={styles.section}>
-          <ThemedText type="label">{Localization.filter.statusLabel}</ThemedText>
-          <View style={styles.chipEdgeBleed}>
-            <ChipSelector
-              options={STATUS_OPTIONS}
-              selectedValues={draft.status ? [draft.status] : []}
-              onSelectionChange={handleStatusChange}
-            />
-          </View>
-        </View>
-
-        {/* Sort */}
-        <View style={styles.section}>
-          <ThemedText type="label">{Localization.filter.sortLabel}</ThemedText>
-          <RadioGroup
-            options={SORT_OPTIONS}
-            selectedValue={draft.sortKey}
-            onValueChange={handleSortChange}
+      {/* Urgency */}
+      <View style={styles.section}>
+        <ThemedText type="label">{Localization.filter.urgencyLabel}</ThemedText>
+        <View style={styles.chipEdgeBleed}>
+          <ChipSelector
+            options={URGENCY_OPTIONS}
+            selectedValues={draft.urgency ? [draft.urgency] : []}
+            onSelectionChange={handleUrgencyChange}
           />
         </View>
+      </View>
 
-        {/* CTAs */}
-        <View style={styles.ctas}>
-          <Button variant="primary" title={Localization.filter.apply} onPress={handleApply} />
-          <Button variant="ghost" title={Localization.filter.reset} onPress={handleReset} />
+      {/* Status */}
+      <View style={styles.section}>
+        <ThemedText type="label">{Localization.filter.statusLabel}</ThemedText>
+        <View style={styles.chipEdgeBleed}>
+          <ChipSelector
+            options={STATUS_OPTIONS}
+            selectedValues={draft.status ? [draft.status] : []}
+            onSelectionChange={handleStatusChange}
+          />
         </View>
-      </BottomSheetScrollView>
+      </View>
+
+      {/* Sort */}
+      <View style={styles.section}>
+        <ThemedText type="label">{Localization.filter.sortLabel}</ThemedText>
+        <RadioGroup
+          options={SORT_OPTIONS}
+          selectedValue={draft.sortKey}
+          onValueChange={handleSortChange}
+        />
+      </View>
+
+      {/* CTAs */}
+      <View style={styles.ctas}>
+        <Button variant="primary" title={Localization.filter.apply} onPress={handleApply} />
+        <Button variant="ghost" title={Localization.filter.reset} onPress={handleReset} />
+      </View>
     </ThemedBottomSheet>
   );
 }

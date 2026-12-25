@@ -156,7 +156,7 @@ export default function RegisterScreen() {
         setOauthLoading(null);
       }
     },
-    [displayName],
+    [],
   );
 
   const handleTermsAccept = useCallback(async () => {
@@ -370,25 +370,28 @@ export default function RegisterScreen() {
       </ScrollView>
 
       {/* Terms confirmation bottom sheet (shown after OAuth success) */}
-      <ThemedBottomSheet ref={termsSheetRef} snapPoints={['35%']} enablePanDownToClose={false} backdropPressBehavior="none">
-        <View style={styles.termsSheet}>
-          <ThemedText type="h3">{Localization.register.termsPromptTitle}</ThemedText>
-          <ThemedText type="body">{Localization.register.termsPromptBody}</ThemedText>
-          <View style={styles.termsActions}>
-            <Button
-              variant="primary"
-              title={Localization.register.termsPromptAccept}
-              onPress={() => void handleTermsAccept()}
-              disabled={termsLoading}
-            />
-            <Button
-              variant="ghost"
-              title={Localization.register.termsPromptDecline}
-              onPress={handleTermsDecline}
-              isLoading={termsLoading}
-              disabled={termsLoading}
-            />
-          </View>
+      <ThemedBottomSheet
+        ref={termsSheetRef}
+        contentStyle={styles.termsSheet}
+        enablePanDownToClose={false}
+        backdropPressBehavior="none"
+      >
+        <ThemedText type="h3">{Localization.register.termsPromptTitle}</ThemedText>
+        <ThemedText type="body">{Localization.register.termsPromptBody}</ThemedText>
+        <View style={styles.termsActions}>
+          <Button
+            variant="primary"
+            title={Localization.register.termsPromptAccept}
+            onPress={() => void handleTermsAccept()}
+            disabled={termsLoading}
+          />
+          <Button
+            variant="ghost"
+            title={Localization.register.termsPromptDecline}
+            onPress={handleTermsDecline}
+            isLoading={termsLoading}
+            disabled={termsLoading}
+          />
         </View>
       </ThemedBottomSheet>
     </KeyboardAvoidingView>
@@ -441,7 +444,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   termsSheet: {
-    padding: Spacing.lg,
     gap: Spacing.lg,
   },
   termsActions: {

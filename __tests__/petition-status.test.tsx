@@ -65,7 +65,7 @@ async function sendEmailFor(status: string) {
       <IssueDetailScreen />
     </QueryClientProvider>,
   );
-  await fireEvent.press(await screen.findByText(Localization.detail.sendEmail));
+  await fireEvent.press(await screen.findByText(Localization.authority.sendEmail));
 }
 
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

@@ -1,5 +1,7 @@
-import { act, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { Keyboard, StyleSheet, Text } from 'react-native';
+
+import type { ReactNode } from 'react';
 
 import { ThemedBottomSheet } from '@/components/ui/bottom-sheet';
 
@@ -7,6 +9,8 @@ type SheetProps = {
   onAnimate: (from: number, to: number) => void;
   onClose: () => void;
   containerStyle: object;
+  children: ReactNode;
+  contentContainerStyle: object;
 };
 const mockSheet = { props: {} as SheetProps };
 jest.mock('@gorhom/bottom-sheet', () => {
@@ -14,11 +18,47 @@ jest.mock('@gorhom/bottom-sheet', () => {
   return {
     __esModule: true,
     BottomSheetBackdrop: () => null,
+    BottomSheetScrollView: ({ children, contentContainerStyle }: SheetProps) => (
+      <View testID="measured" style={contentContainerStyle}>
+        {children}
+      </View>
+    ),
     default: function MockSheet(props: SheetProps) {
       mockSheet.props = props;
-      return <View testID="sheet" style={props.containerStyle} />;
+      return (
+        <View testID="sheet" style={props.containerStyle}>
+          {props.children}
+        </View>
+      );
     },
   };
+});
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
+
+// Opening a sheet does nothing until the library has measured its content, and it measures only
+// its own containers. This mock can't show that, so the test checks the container itself.
+it('puts any content in a container that the library measures', async () => {
+  await render(
+    <ThemedBottomSheet contentStyle={{ gap: 99 }}>
+      <Text>content</Text>
+    </ThemedBottomSheet>,
+  );
+  const measured = screen.getByTestId('measured', { includeHiddenElements: true });
+  expect(within(measured).getByText('content', { includeHiddenElements: true })).toBeTruthy();
+  // The library drops the third and later styles of a list.
+  expect(measured.props.style).toMatchObject({ gap: 99, paddingBottom: 16 + 34 });
+});
+
+it('closes the keyboard of the screen when it opens', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  await render(<ThemedBottomSheet>{null}</ThemedBottomSheet>);
+  await act(() => mockSheet.props.onAnimate(-1, 0));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  await act(() => mockSheet.props.onAnimate(0, -1));
+  expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
 it('is invisible from the end of closing until it starts to open', async () => {
