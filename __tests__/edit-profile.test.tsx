@@ -32,6 +32,8 @@ it.each([
   };
   await render(<EditProfileScreen />);
   expect(screen.getAllByDisplayValue(savedCity).length).toBeGreaterThan(0);
+  // Only București has sectors.
+  expect(screen.queryAllByText('Sector 1')).toHaveLength(savedCity === defaultCity ? 1 : 0);
 
   await fireEvent.press(screen.getByText(Localization.editProfile.saveButton));
   expect(mockSave).toHaveBeenCalledWith(

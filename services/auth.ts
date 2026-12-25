@@ -169,16 +169,17 @@ async function performNativeAppleSignIn() {
   const { data: first, error } = await auth.signInWithIdToken(appleToken);
   if (error) return { data: null, error };
 
+  let session = first.session;
   const { error: updateError } = await auth.updateUser({
     data: { full_name: fullName, given_name: givenName, family_name: familyName },
   });
   if (updateError) {
     console.warn('[auth] Failed to save Apple user name:', updateError.message);
+  } else {
+    const { data: renewed } = await auth.refreshSession();
+    session = renewed.session ?? session;
   }
-  const { data: renewed } = await auth.refreshSession();
-  const { data, error: sessionError } = await supabase.auth.setSession(
-    renewed.session ?? first.session,
-  );
+  const { data, error: sessionError } = await supabase.auth.setSession(session);
   return { data: data.session, error: sessionError };
 }
 

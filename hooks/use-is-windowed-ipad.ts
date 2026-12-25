@@ -4,6 +4,7 @@ export const isIpad = () => Platform.OS === 'ios' && Platform.isPad;
 
 /** True on an iPad while the app fills only a part of the screen, like in Split View. */
 export function useIsWindowedIpad(): boolean {
+  'use no memo'; // The compiler would keep the first screen, but the app can move to another one.
   const { width, height } = useWindowDimensions();
   if (!isIpad()) return false;
   const screen = Dimensions.get('screen');

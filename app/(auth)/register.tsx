@@ -29,6 +29,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
+import { getUserProfile } from '@/services/user';
 
 export default function RegisterScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -55,7 +56,7 @@ export default function RegisterScreen() {
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [termsLoading, setTermsLoading] = useState(false);
 
-  // Holds the displayName to use after OAuth terms acceptance
+  // The name Google or Apple gave, for when none is typed
   const pendingOAuthNameRef = useRef<string>('');
 
   const anyLoading = isLoading || oauthLoading !== null || termsLoading;
@@ -143,8 +144,7 @@ export default function RegisterScreen() {
         } else if (data) {
           // OAuth succeeded — show terms confirmation before proceeding
           const accountName: unknown = data.user.user_metadata.full_name;
-          pendingOAuthNameRef.current =
-            displayName.trim() || (typeof accountName === 'string' ? accountName.trim() : '');
+          pendingOAuthNameRef.current = typeof accountName === 'string' ? accountName.trim() : '';
           termsSheetRef.current?.expand();
         }
         // data=null + error=null means user cancelled — do nothing
@@ -158,19 +158,30 @@ export default function RegisterScreen() {
     [displayName],
   );
 
-  const handleTermsAccept = useCallback(() => {
-    const name = pendingOAuthNameRef.current;
+  const handleTermsAccept = useCallback(async () => {
+    let name = displayName.trim() || pendingOAuthNameRef.current;
     if (!name) {
       setError(Localization.register.errors.displayNameRequired);
       termsSheetRef.current?.close();
       return;
+    }
+    if (!displayName.trim()) {
+      // Someone who already has an account may have chosen another public name.
+      setTermsLoading(true);
+      try {
+        name = (await getUserProfile()).displayName || name;
+      } catch (err) {
+        console.warn('[auth] Failed to load the profile after OAuth sign-up:', err);
+      } finally {
+        setTermsLoading(false);
+      }
     }
     termsSheetRef.current?.close();
     router.push({
       pathname: '/register-profile',
       params: { displayName: name, next },
     });
-  }, [next]);
+  }, [displayName, next]);
 
   const handleTermsDecline = useCallback(async () => {
     termsSheetRef.current?.close();
@@ -362,7 +373,7 @@ export default function RegisterScreen() {
             <Button
               variant="primary"
               title={Localization.register.termsPromptAccept}
-              onPress={handleTermsAccept}
+              onPress={() => void handleTermsAccept()}
               disabled={termsLoading}
             />
             <Button

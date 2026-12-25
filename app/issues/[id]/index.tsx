@@ -700,6 +700,11 @@ export default function IssueDetailScreen() {
   const handleSendEmail = useCallback(
     (authority: IssueAuthorityResponse) => {
       if (!issue || !authority.email) return;
+      // The petition links to the report, which only its author can open until it is approved.
+      if (issue.status !== 'Active') {
+        Alert.alert(Localization.email.onlyActive);
+        return;
+      }
       requireAuth(() => {
         const email = buildEmailParts({ authority, issue });
         emailInstructionsRef.current?.open(() => {

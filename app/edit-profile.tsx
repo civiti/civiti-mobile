@@ -161,12 +161,16 @@ export default function EditProfileScreen() {
               value={city}
               editable={false}
             />
-            <ThemedText type="label">{Localization.editProfile.districtLabel}</ThemedText>
-            <RadioGroup
-              options={DISTRICT_OPTIONS}
-              selectedValue={district}
-              onValueChange={setDistrict}
-            />
+            {city === Localization.register.defaultCity && (
+              <>
+                <ThemedText type="label">{Localization.editProfile.districtLabel}</ThemedText>
+                <RadioGroup
+                  options={DISTRICT_OPTIONS}
+                  selectedValue={district}
+                  onValueChange={setDistrict}
+                />
+              </>
+            )}
           </View>
 
           {/* Residence type */}

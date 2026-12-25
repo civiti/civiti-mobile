@@ -239,6 +239,7 @@ export const Localization = {
     promptNo: 'Nu',
     sentSuccess: 'Mulțumim! Emailul a fost numărat.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
+    onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
     defaultApp: 'Aplicația de email implicită',
     instructionsTitle: 'Instrucțiuni importante',
@@ -686,7 +687,7 @@ export const Localization = {
     permissionDeny: 'Nu acum',
     permissionDeniedTitle: 'Notificări dezactivate',
     permissionDeniedMessage:
-      'Dacă te răzgândești, permite notificările în setările telefonului, apoi închide și redeschide aplicația.',
+      'Ca să primești notificări, permite-le în setările telefonului, apoi închide și redeschide aplicația.',
     registrationFailedTitle: 'Eroare la notificări',
     registrationFailed: 'Înregistrarea pentru notificări a eșuat.',
   },
@@ -716,7 +717,7 @@ export const Localization = {
     unblock: 'Deblochează',
     blockConfirmTitle: 'Blochează utilizatorul',
     blockConfirmMessage: (name: string) =>
-      `Ești sigur că vrei să blochezi pe ${name}? Nu vei mai vedea problemele și comentariile acestui utilizator.`,
+      `Ești sigur că vrei să blochezi utilizatorul ${name}? Problemele și comentariile lui nu îți mai apar în listă, pe hartă și în discuții.`,
     blockConfirmYes: 'Da, blochează',
     blockSuccess: 'Utilizatorul a fost blocat',
     unblockSuccess: 'Utilizatorul a fost deblocat',

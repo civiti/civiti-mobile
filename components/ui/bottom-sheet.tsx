@@ -4,7 +4,7 @@ import GorhomBottomSheet, {
 } from '@gorhom/bottom-sheet';
 import { forwardRef, useCallback, useState } from 'react';
 import type { PropsWithChildren } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { BorderRadius } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
@@ -24,19 +24,12 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
     const borderColor = useThemeColor({}, 'border');
 
     // The library puts a closed sheet just below the window once, when it mounts. In a window
-    // that became taller, like a turned iPad, it would show, so a closed sheet mounts again.
-    const { height } = useWindowDimensions();
-    const [mountHeight, setMountHeight] = useState(height);
-    const [isOpen, setIsOpen] = useState(false);
-    if (!isOpen && mountHeight !== height) setMountHeight(height);
-
-    const handleChange = useCallback(
-      (index: number) => {
-        setIsOpen(index >= 0);
-        onChange?.(index);
-      },
-      [onChange],
-    );
+    // that became taller, like a turned iPad, it would show, so a closed sheet is invisible.
+    const [isVisible, setIsVisible] = useState(false);
+    const showWhenOpening = useCallback((_from: number, to: number) => {
+      if (to >= 0) setIsVisible(true);
+    }, []);
+    const hide = useCallback(() => setIsVisible(false), []);
 
     const renderBackdrop = useCallback(
       (props: BottomSheetBackdropProps) => (
@@ -47,12 +40,14 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
 
     return (
       <GorhomBottomSheet
-        key={mountHeight}
         ref={ref}
         index={-1}
         snapPoints={snapPoints}
         enablePanDownToClose={enablePanDownToClose}
-        onChange={handleChange}
+        onChange={onChange}
+        onAnimate={showWhenOpening}
+        onClose={hide}
+        containerStyle={!isVisible && styles.closed}
         backdropComponent={renderBackdrop}
         backgroundStyle={[styles.background, { backgroundColor: surfaceColor }]}
         handleIndicatorStyle={[styles.handle, { backgroundColor: borderColor }]}
@@ -70,5 +65,8 @@ const styles = StyleSheet.create({
   },
   handle: {
     width: 40,
+  },
+  closed: {
+    opacity: 0,
   },
 });
