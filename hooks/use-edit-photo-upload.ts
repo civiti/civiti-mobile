@@ -3,18 +3,17 @@ import { useAuth } from '@/store/auth-context';
 import {
   compressImage,
   deleteFromStorage,
+  deleteTemporaryFile,
   MAX_FILE_SIZE,
   uploadToStorage,
 } from '@/utils/photo-upload';
-import * as FileSystem from 'expo-file-system/legacy';
+import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const MAX_PHOTOS = 7;
-
 /**
- * Standalone photo upload hook for the edit screen.
- * Unlike usePhotoUpload, this is NOT tied to the wizard context.
+ * Photo upload for the edit screen. A new report keeps its photos on the phone
+ * instead, see `store/issue-draft-context.tsx`.
  */
 export function useEditPhotoUpload(
   photoUrls: string[],
@@ -43,7 +42,7 @@ export function useEditPhotoUpload(
   /** Call when a save starts: even a save that seems to fail can reach the server. */
   const markPhotosSent = useCallback(() => unsentUrls.current.clear(), []);
 
-  const remainingSlots = MAX_PHOTOS - photoUrls.length;
+  const remainingSlots = MAX_ISSUE_PHOTOS - photoUrls.length;
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -71,22 +70,21 @@ export function useEditPhotoUpload(
               unsentUrls.current.add(publicUrl);
               newUrls.push(publicUrl);
             } else {
-              deleteFromStorage(publicUrl);
+              void deleteFromStorage(publicUrl);
             }
           } catch (err) {
             console.warn('[edit-photo-upload] Upload failed for asset:', err);
             hadError = true;
           } finally {
-            if (compressed) {
-              FileSystem.deleteAsync(compressed, { idempotent: true }).catch(() => {});
-            }
+            deleteTemporaryFile(asset.uri);
+            if (compressed) deleteTemporaryFile(compressed);
           }
         }
         if (newUrls.length > 0) {
           setPhotoUrls((prev) => [...prev, ...newUrls]);
         }
         if (hadError) {
-          setError(Localization.wizard.uploadFailed);
+          setError(Localization.myIssues.uploadFailed);
         }
       } finally {
         setIsUploading(false);
@@ -101,7 +99,7 @@ export function useEditPhotoUpload(
 
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setError(Localization.wizard.permissionDenied);
+        setError(Localization.myIssues.permissionDenied);
         return;
       }
 
@@ -115,7 +113,7 @@ export function useEditPhotoUpload(
       await processAndUpload(result.assets.slice(0, remainingSlots));
     } catch (err) {
       console.warn('[edit-photo-upload] Camera picker failed:', err);
-      setError(Localization.wizard.uploadFailed);
+      setError(Localization.myIssues.uploadFailed);
     }
   }, [remainingSlots, processAndUpload]);
 
@@ -125,7 +123,7 @@ export function useEditPhotoUpload(
 
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError(Localization.wizard.permissionDenied);
+        setError(Localization.myIssues.permissionDenied);
         return;
       }
 
@@ -140,14 +138,14 @@ export function useEditPhotoUpload(
       await processAndUpload(result.assets.slice(0, remainingSlots));
     } catch (err) {
       console.warn('[edit-photo-upload] Gallery picker failed:', err);
-      setError(Localization.wizard.uploadFailed);
+      setError(Localization.myIssues.uploadFailed);
     }
   }, [remainingSlots, processAndUpload]);
 
   const removePhoto = useCallback(
     (url: string) => {
       setPhotoUrls((prev) => prev.filter((u) => u !== url));
-      if (unsentUrls.current.delete(url)) deleteFromStorage(url);
+      if (unsentUrls.current.delete(url)) void deleteFromStorage(url);
     },
     [setPhotoUrls],
   );
@@ -163,5 +161,3 @@ export function useEditPhotoUpload(
     remainingSlots,
   };
 }
-
-export { MAX_PHOTOS };

@@ -5,7 +5,6 @@ import type {
   IssueDetailResponse,
   IssueListResponse,
   UpdateIssueRequest,
-  UpdateIssueStatusRequest,
 } from '@/types/issues';
 import type {
   CreateUserProfileRequest,
@@ -53,13 +52,6 @@ export async function updateUserIssue(
 ): Promise<IssueDetailResponse> {
   const issue = await apiClient<IssueDetailResponse>(`/user/issues/${id}`, { method: 'PUT', body: denormalizeBody(data) });
   return normalizeIssueDetail(issue);
-}
-
-export function updateUserIssueStatus(
-  id: string,
-  data: UpdateIssueStatusRequest,
-): Promise<void> {
-  return apiClient(`/user/issues/${id}/status`, { method: 'PUT', body: denormalizeBody(data) });
 }
 
 export function getUserGamification(): Promise<UserGamificationResponse> {

@@ -29,7 +29,7 @@ const VARIANT_COLORS: Record<'light' | 'dark', Record<ButtonVariant, VariantStyl
     primary:   { bg: BrandColors.orangeWeb, text: BrandColors.oxfordBlue, pressed: BrandColors.orangeWeb90, border: 'transparent' },
     secondary: { bg: BrandColors.white, text: BrandColors.oxfordBlue, pressed: BrandColors.platinum, border: BrandColors.platinum },
     ghost:     { bg: 'transparent', text: BrandColors.oxfordBlue, pressed: BrandColors.orangeWeb20, border: 'transparent' },
-    danger:    { bg: Colors.light.error, text: BrandColors.white, pressed: 'rgba(220, 53, 69, 0.9)', border: 'transparent' },
+    danger:    { bg: Colors.light.error, text: BrandColors.white, pressed: 'rgba(176, 42, 55, 0.9)', border: 'transparent' },
   },
   dark: {
     primary:   { bg: BrandColors.orangeWeb, text: BrandColors.oxfordBlue, pressed: BrandColors.orangeWeb90, border: 'transparent' },
@@ -75,7 +75,7 @@ export function Button({
       ) : (
         <ThemedText
           type={size === 'small' ? 'label' : 'button'}
-          style={{ color: colors.text }}
+          style={[styles.title, { color: colors.text }]}
         >
           {title}
         </ThemedText>
@@ -93,12 +93,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: Spacing.lg,
   },
+  // Grows when large text needs a second line.
   default: {
-    height: 48,
+    minHeight: 48,
     minWidth: 48,
+    paddingVertical: Spacing.sm,
   },
   small: {
-    height: 36,
+    minHeight: 36,
     minWidth: 36,
+    paddingVertical: Spacing.xs,
+  },
+  title: {
+    textAlign: 'center',
   },
 });

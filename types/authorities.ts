@@ -1,3 +1,5 @@
+import type { IssueCategory } from '@/constants/enums';
+
 export type AuthorityListResponse = {
   id: string;
   name: string | null;
@@ -21,6 +23,17 @@ export type GetAuthoritiesParams = {
   city?: string;
   district?: string;
   search?: string;
+}
+
+export type SuggestedAuthorityResponse = AuthorityListResponse & {
+  /** False for one that fits only sometimes: offer it, but don't choose it. */
+  preselected: boolean;
+}
+
+export type GetSuggestedAuthoritiesParams = {
+  district: string;
+  problemType: string | null;
+  category: IssueCategory | null;
 }
 
 export type CategoryResponse = {

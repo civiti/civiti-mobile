@@ -2,7 +2,6 @@ import { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -91,7 +90,7 @@ export const ReportSheet = forwardRef<ReportSheetRef, ReportSheetProps>(
       >
         <Pressable style={styles.backdrop} onPress={handleDismiss}>
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
             style={styles.keyboardView}
           >
             <Pressable

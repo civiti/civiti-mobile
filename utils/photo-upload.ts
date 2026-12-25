@@ -1,6 +1,8 @@
 import { supabase } from '@/services/auth';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { File as ExpoFile } from 'expo-file-system';
+import { File as ExpoFile, Paths } from 'expo-file-system';
+
+import { withTimeout } from './with-timeout';
 
 export const MAX_WIDTH = 1920;
 export const JPEG_QUALITY = 0.85;
@@ -8,6 +10,11 @@ export const BUCKET = 'issue-photos';
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB server-side limit
 const SMALL_FILE_THRESHOLD = 500 * 1024; // 500KB — skip recompression below this
 
+/**
+ * A connection that stalls never fails by itself. A slow one needs this long: two photos
+ * at once at 100 kbit/s. It counts for all attempts together, so that the user can decide.
+ */
+const UPLOAD_TIMEOUT_MS = 180_000;
 const MAX_RETRIES = 3;
 const INITIAL_DELAY_MS = 1000;
 const MAX_DELAY_MS = 8000;
@@ -47,6 +54,20 @@ export async function compressImage(
 }
 
 /**
+ * Delete a photo from the cache folder: the camera, the gallery and the compression
+ * leave full-size copies there, with the place in their metadata. Other files stay.
+ */
+export function deleteTemporaryFile(uri: string): void {
+  try {
+    if (!uri.startsWith(Paths.cache.uri)) return;
+    const file = new ExpoFile(uri);
+    if (file.exists) file.delete();
+  } catch (err) {
+    console.warn('[photo-upload] Deleting a temporary file failed:', err);
+  }
+}
+
+/**
  * Upload a local image file to Supabase Storage with exponential backoff retry.
  *
  * Path format: `{userId}/{timestamp}-{random}.jpg`
@@ -69,20 +90,30 @@ export async function uploadToStorage(
     throw new Error('Compressed image file is empty');
   }
 
+  const send = () =>
+    supabase.storage.from(BUCKET).upload(filePath, buffer, {
+      contentType: 'image/jpeg',
+      cacheControl: '3600',
+      upsert: true,
+    });
+  let sending: ReturnType<typeof send> | undefined;
   let lastError: unknown;
+  const startedAt = Date.now();
+
+  const getTimeLeft = () => UPLOAD_TIMEOUT_MS - (Date.now() - startedAt);
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     if (attempt > 0) {
       const delay = Math.min(INITIAL_DELAY_MS * 2 ** (attempt - 1), MAX_DELAY_MS);
+      if (getTimeLeft() <= delay) break;
       await new Promise((resolve) => setTimeout(resolve, delay));
+      // The phone may have slept in the meantime.
+      if (getTimeLeft() <= 0) break;
     }
 
     try {
-      const { error } = await supabase.storage.from(BUCKET).upload(filePath, buffer, {
-        contentType: 'image/jpeg',
-        cacheControl: '3600',
-        upsert: true,
-      });
+      sending = send();
+      const { error } = await withTimeout(sending, getTimeLeft());
 
       if (error) throw error;
 
@@ -97,6 +128,11 @@ export async function uploadToStorage(
     }
   }
 
+  // It can't be cancelled, so it may still arrive. Nobody would know that photo is there.
+  sending?.then(
+    ({ error }) => (error ? undefined : deleteWithRetry(filePath)),
+    () => undefined,
+  );
   throw lastError;
 }
 
@@ -106,15 +142,15 @@ export function extractStoragePath(url: string): string | null {
   return match ? match[1] : null;
 }
 
-/** Delete a photo from storage with retry. Best-effort — errors are logged. */
-export function deleteFromStorage(url: string): void {
+/** Delete a photo from storage with retry. Best-effort — errors are logged, it never rejects. */
+export async function deleteFromStorage(url: string): Promise<void> {
   const storagePath = extractStoragePath(url);
   if (!storagePath) {
     console.warn('[photo-upload] Could not extract storage path from URL:', url);
     return;
   }
 
-  void deleteWithRetry(storagePath);
+  await deleteWithRetry(storagePath);
 }
 
 async function deleteWithRetry(storagePath: string): Promise<void> {

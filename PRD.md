@@ -23,7 +23,8 @@ Civic engagement platform for Romanian citizens to pressure local authorities th
 | State | TanStack Query (server) + React Context (auth) |
 | Auth | Supabase Auth (Google, Apple, email+password) |
 | Maps | `react-native-maps` |
-| Camera | `expo-image-picker` + `expo-image-manipulator` |
+| Camera | `expo-camera` + `expo-image-picker` + `expo-image-manipulator` |
+| Location | `expo-location` |
 | Push | `expo-notifications` |
 | Storage | `expo-secure-store` (auth) + AsyncStorage (drafts) |
 
@@ -31,7 +32,7 @@ Civic engagement platform for Romanian citizens to pressure local authorities th
 
 ## Navigation
 
-4 tabs: **Probleme** (issues list) · **Creează** (5-step wizard) · **Ale mele** (my issues) · **Profil** (profile+gamification)
+4 tabs: **Probleme** (issues list) · **Creează** (new report, full screen) · **Ale mele** (my issues) · **Profil** (profile+gamification)
 
 Auth screens as modal stack. Issue detail, leaderboard, badges, achievements, settings, edit-profile as root stack screens.
 
@@ -111,7 +112,7 @@ Scrollable stacked layout with **sticky bottom action bar**.
 Each card same as Issues List but with:
 - Status badge prominently displayed (always visible, not just non-Active)
 - Admin feedback indicator: shows icon/text if admin left a `rejectionReason` or requested changes
-- "Editează" action button for editable statuses (Draft, Submitted, Rejected — not Active/Resolved/Cancelled)
+- "Editează" action button for editable statuses (Submitted, UnderReview, Rejected, Active)
 
 **Empty state**: Illustration + "Nu ai creat încă nicio problemă" + CTA button → Tab 2 (Create).
 
@@ -119,12 +120,10 @@ Each card same as Issues List but with:
 
 ### Edit Issue
 
-Pre-filled form:
-- Title input
-- Description textarea
-- Photo management (add new / remove existing)
-- "Salvează modificările" submit button → `PUT /api/user/issues/{id}`
-- "Retrimite pentru aprobare" toggle — when enabled, changes status back to `Submitted` via `PUT /api/user/issues/{id}/status`
+The same form as a new report, filled in: photos (add new / remove existing), category, title, description, urgency, desired outcome, community impact, place, authorities.
+- Every saved edit is reviewed again. For an active issue a dialog says that it disappears from the public list until then
+- "Salvează modificările" → `PUT /api/user/issues/{id}`. Enabled only after a change, except for a rejected issue, which can be sent again as it is
+- If the issue changed since it was opened, the server refuses the edit and the user can reload it
 
 ---
 
@@ -220,62 +219,46 @@ Scrollable single view:
 
 ---
 
-## Issue Creation Wizard
+## New Report
 
-5-step wizard, one screen per step. Back navigation between steps. Progress indicator at top (step dots). All data persists in wizard state store across steps.
+For someone standing in the street, often in a hurry. Three screens: **camera → place → details**. A returning user with 3 photos needs 7 taps and no typing. Every extra tap, dialog or sentence has to earn its place.
 
-### Step 1 — Category Selection
-- 2-column grid of category cards (icon + Romanian label)
-- Categories from `GET /api/categories`: Infrastructură, Mediu, Transport, Servicii Publice, Siguranță, Altele
-- Tap card → advances to Step 2, stores `IssueCategory`
+The "Creează" tab opens the flow full screen, over the tabs. Without a session it leads to login (or sign-up) first, and then to the camera.
 
-### Step 2 — Photo Upload
-- "Adaugă fotografii" area (dashed border, camera icon)
-- Two buttons: "Cameră" (launch camera) | "Galerie" (pick from gallery)
-- 2-column photo grid showing selected photos, each with delete button (top-right X)
-- Compress: max 1920px width, JPEG 80% quality via `expo-image-manipulator`
-- Upload to Supabase Storage → store `photoUrls: string[]` in wizard state
-- **Min 1, max 5 photos.** Validation message if under minimum.
+### Camera
+- Opens on the live camera. Several quick photos, a thumbnail for each with a delete button (**1 to 8 photos**)
+- "Galerie" picks existing photos, torch button, "Gata (n)" goes on
+- Every photo remembers where it was taken: from the phone's location, or from the file when it comes from the gallery
+- Camera refused: explanation + "Deschide Setări"; the gallery still works
+- A kept draft is there again with "Ai o sesizare începută." and "Începe alta"
+- Closing with photos asks: "Păstrează" | "Șterge" | "Anulează"
 
-### Step 3 — Issue Details
-- **Titlu** (text input, required)
-- **Descriere** (multiline textarea, required, min 50 chars)
-- **Urgență** (segmented control: Scăzută | Medie | Ridicată | Urgentă)
-- **Rezultat dorit** (textarea, optional)
-- **Impact asupra comunității** (textarea, optional)
-- **Adresă** (text input + map pin button)
-- **Locație pe hartă** — Static map preview with pin. Tap opens location picker modal.
-- **"Îmbunătățește cu AI"** button → `POST /api/issues/enhance-text` with `EnhanceTextRequest` → populates enhanced title/description
+### Place
+- The map opens where the photos were taken, or in the city centre when that is not known. The pin stays in the middle and the map moves under it
+- Address and sector above the pin; a tap opens the address search, which also accepts a typed address
+- "Folosește locația mea"
+- Near the border of a sector: a choice between the sectors. Outside București: a message, and no way on
+- Without an answer of the server: "Reîncearcă", or a choice of any sector together with a typed address
+- "Confirmă locul"
 
-**Location picker modal** (full-screen):
-- Interactive map centered on Bucharest
-- Tap-to-place pin or drag existing pin
-- Address auto-fills from coordinates
-- "Confirmă locația" button at bottom
-- Stores `latitude`, `longitude`, `address`, `district`
+### Details ("Verifică și trimite")
+- While the user confirms the place, AI reads the photos (after asking once for consent) and fills in the texts, the category and the urgency. "Scriu eu" stops it
+- A note says what the AI filled in, also inside "Mai multe detalii". Uncertain fields are marked "Verifică"
+- Another note names the photos that show faces or licence plates, because the photos will be public
+- **Categorie** (chips) · **Titlu** (required, max 150) · **Descriere** (required, 10-2000)
+- "Mai multe detalii": urgency, desired outcome, community impact (optional)
+- "Îmbunătățește cu AI" below the description rewords the description, the desired outcome and the community impact, also after the user edited them. "Revino la textul dinainte" takes it back. The same button is in the edit form
+- **Loc** and **Autorități responsabile** open their own screens. Authorities are chosen automatically from the sector and the kind of problem; the user can choose others or type one (max 5)
+- "Trimite" is always visible. Photos upload in the background. After a tap before they are done, the user is asked to stay on the screen, and the report goes out as soon as they are
 
-### Step 4 — Authority Selection
-- Header: "Selectează autoritățile responsabile"
-- Authority list from `GET /api/authorities?city=București&district={district}`
-- Each card: authority name, email address, checkbox
-- "Adaugă autoritate personalizată" expandable section with name + email fields
-- Selected count: "{n} autorități selectate"
+### After sending
+- Success screen: what happens next, "Vezi problemele mele", close. Civiti itself sends nothing to the authorities: after the review, people send the emails
+- The question about notifications waits until here, so it does not come over the camera
+- The report may have arrived although the connection broke or the server had an error: the draft stays, and the user is asked to check "Ale mele" before sending again, also after the app was closed
 
-### Step 5 — Review & Submit
-Read-only summary:
-- Category badge
-- Photo thumbnails (horizontal scroll)
-- Title + description
-- Urgency badge
-- Location map preview + address
-- Desired outcome + community impact (if provided)
-- Selected authorities list
-- **"Trimite problema"** primary CTA (full-width, orange)
-- **"Salvează ca ciornă"** secondary link
+**Draft saving**: automatic on every change, per account, on the phone only. Deleted together with the account, including photos that were already uploaded but not sent.
 
-**On submit**: `POST /api/issues` with `CreateIssueRequest` → success screen ("Problema a fost trimisă!" with confetti animation) → navigate to My Issues tab.
-
-**Draft saving**: Auto-save wizard state to AsyncStorage on each step. "Salvează ca ciornă" also writes to AsyncStorage. On next launch, if draft exists: prompt "Ai o ciornă nesalvată. Dorești să continui?" → resume at last step or clear.
+**API**: `GET /api/places/reverse`, `GET /api/places/suggest`, `POST /api/issues/draft-from-photos`, `POST /api/issues/enhance-text`, `GET /api/authorities/suggested`, `GET /api/authorities`, `POST /api/issues` with `CreateIssueRequest`
 
 ---
 
@@ -386,7 +369,7 @@ Periods: `'all-time' | 'monthly' | 'weekly'`. Categories: `'points' | 'emails' |
 
 ## Offline & Sharing
 
-**Drafts**: Auto-save wizard to AsyncStorage per step. Resume prompt on launch. No offline reading cache (MVP).
+**Drafts**: A new report is saved on the phone on every change and offered again on the camera screen. No offline reading cache (MVP).
 
 **Share**: `"Ajută-ne să rezolvăm: {title}\n{description (truncated)}\nhttps://civiti.ro/issue/{id}"` via OS share sheet. Share button on Issue Detail header.
 
@@ -417,7 +400,7 @@ USER_FACING: Activ, Rezolvat, Respins
 
 **Enums**: `IssueStatus` (Unspecified, Draft, Submitted, UnderReview, Active, Resolved, Rejected, Cancelled), `IssueCategory` (Infrastructure, Environment, Transportation, PublicServices, Safety, Other), `UrgencyLevel` (Unspecified, Low, Medium, High, Urgent), `ResidenceType` (Apartment, House, Business), `LeaderboardPeriod` (all-time, monthly, weekly), `LeaderboardCategory` (points, emails, issues).
 
-**Key requests**: `CreateIssueRequest`, `CreateUserProfileRequest`, `UpdateUserProfileRequest`, `TrackEmailRequest`, `EnhanceTextRequest`, `CreateCommentRequest`, `UpdateCommentRequest`, `IssueQueryParams`.
+**Key requests**: `CreateIssueRequest`, `CreateUserProfileRequest`, `UpdateUserProfileRequest`, `TrackEmailRequest`, `CreateCommentRequest`, `UpdateCommentRequest`, `IssueQueryParams`.
 
 **Key responses**: `IssueListResponse`, `IssueDetailResponse`, `UserProfileResponse`, `UserGamificationResponse`, `LeaderboardResponse`, `CommentResponse`, `BadgeResponse`, `AchievementProgressResponse`, `PagedResult<T>`.
 
@@ -431,9 +414,9 @@ Full schemas in `docs/openapi.json`. Grep by operationId or schema name.
 | `/issues` | Tab 1 | Card+map toggle |
 | `/issue/:id` | `issues/[id]` | Sticky action bar |
 | `/auth/*` | `(auth)/*` modal | Login, register (2-step), forgot/reset |
-| `/create-issue/*` | Tab 2 wizard | 5 steps |
+| `/create-issue/*` | Tab 2 → `new-issue/*` | Camera, place, details |
 | `/dashboard` | Tab 4 | Gamification in profile |
 | `/my-issues` | Tab 3 | Status filters |
-| `/edit-issue/:id` | `issues/[id]/edit` | Resubmit option |
+| `/edit-issue/:id` | `issues/[id]/edit` | Always reviewed again |
 
 **Excluded (admin)**: `/admin`, `/admin/dashboard`, `/admin/approval`, `/admin/activity`

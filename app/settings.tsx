@@ -20,7 +20,8 @@ import { canConfirmWithApple, requestAppleAuthorizationCode } from '@/services/a
 import { clearStoredPushToken } from '@/services/notifications';
 import { deleteUserAccount, updateUserProfile } from '@/services/user';
 import { useAuth } from '@/store/auth-context';
-import { ensureAiTextConsent, hasAiTextConsent, withdrawAiTextConsent } from '@/utils/ai-consent';
+import { deleteSavedDraft } from '@/store/issue-draft-context';
+import { ensureAiConsent, getAiConsent, setAiConsent } from '@/utils/ai-consent';
 import { getErrorMessage } from '@/utils/error-message';
 
 type ToggleField =
@@ -102,24 +103,24 @@ export default function SettingsScreen() {
   }, [handleToggle]);
 
   const userId = user?.id;
-  const [allowsAiText, setAllowsAiText] = useState(false);
+  const [allowsAi, setAllowsAi] = useState(false);
   useEffect(() => {
-    if (userId) void hasAiTextConsent(userId).then(setAllowsAiText);
+    if (userId) void getAiConsent(userId).then((choice) => setAllowsAi(choice === true));
   }, [userId]);
 
-  const handleAiText = useCallback(async (isAllowed: boolean) => {
+  const handleAi = useCallback(async (isAllowed: boolean) => {
     if (!userId) return;
     if (isAllowed) {
-      setAllowsAiText(await ensureAiTextConsent(userId));
+      setAllowsAi(await ensureAiConsent(userId, { askAgain: true }));
       return;
     }
-    setAllowsAiText(false);
+    setAllowsAi(false);
     try {
-      await withdrawAiTextConsent(userId);
+      await setAiConsent(userId, false);
     } catch (err) {
       console.warn('[settings] Withdrawing AI consent failed:', err);
       Alert.alert(Localization.settings.toggleFailed);
-      setAllowsAiText(true);
+      setAllowsAi(true);
     }
   }, [userId]);
 
@@ -134,7 +135,7 @@ export default function SettingsScreen() {
       if (!isDeleted) return;
       // The server removed this account's push tokens and its login, so only
       // this phone's own data is left to clear.
-      clearStoredPushToken()
+      Promise.all([clearStoredPushToken(), userId && deleteSavedDraft(userId)])
         .then(() => signOut({ scope: 'local' }))
         .then(({ error }) => {
           if (error) {
@@ -251,9 +252,9 @@ export default function SettingsScreen() {
           <ThemedText type="h3">{Localization.settings.aiSection}</ThemedText>
           <View style={[styles.card, { backgroundColor: surfaceColor, borderColor }]}>
             <Toggle
-              label={Localization.settings.aiText}
-              value={allowsAiText}
-              onValueChange={handleAiText}
+              label={Localization.settings.aiReports}
+              value={allowsAi}
+              onValueChange={handleAi}
             />
           </View>
         </View>

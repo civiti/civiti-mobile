@@ -16,7 +16,7 @@ const APPROVED_COLORS = new Set([
   // Core Brand
   '#14213D', '#FCA311', '#E5E5E5', '#FFFFFF', '#000000',
   // Semantic (light)
-  '#28A745', '#DCFCE7', '#DC3545', '#FFF1F0', '#1890FF', '#E6F7FF',
+  '#28A745', '#DCFCE7', '#B02A37', '#FFF1F0', '#1890FF', '#E6F7FF',
   // Semantic (dark)
   '#4ADE80', '#14532D', '#F87171', '#450A0A', '#60A5FA', '#1A3A47',
   // Status/Urgency dark variants
@@ -36,8 +36,8 @@ const APPROVED_COLORS = new Set([
   // Status — Active (reuses #1890FF, #E6F7FF, #91D5FF)
   // Status — Resolved (reuses #28A745, #DCFCE7)
   '#86EFAC',
-  // Status — Rejected (reuses #DC3545, #FFF1F0)
-  '#FFB8B8',
+  // Status — Rejected (reuses #FFF1F0)
+  '#DC3545', '#FFB8B8',
   // Category
   '#F59E0B', '#22C55E', '#3B82F6', '#8B5CF6', '#EF4444', '#6B7280',
   // Urgency — Low reuses #28A745/#DCFCE7, Medium reuses #F59E0B

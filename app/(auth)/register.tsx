@@ -10,7 +10,7 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,6 +30,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
 
 export default function RegisterScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const insets = useSafeAreaInsets();
   const termsSheetRef = useRef<BottomSheetMethods>(null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -118,7 +119,7 @@ export default function RegisterScreen() {
       } else {
         router.push({
           pathname: '/register-profile',
-          params: { displayName: displayName.trim() },
+          params: { displayName: displayName.trim(), next },
         });
       }
     } catch (err) {
@@ -127,7 +128,7 @@ export default function RegisterScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [displayName, email, password, validate]);
+  }, [displayName, email, password, next, validate]);
 
   const handleOAuth = useCallback(
     async (provider: 'google' | 'apple') => {
@@ -168,9 +169,9 @@ export default function RegisterScreen() {
     termsSheetRef.current?.close();
     router.push({
       pathname: '/register-profile',
-      params: { displayName: name },
+      params: { displayName: name, next },
     });
-  }, []);
+  }, [next]);
 
   const handleTermsDecline = useCallback(async () => {
     termsSheetRef.current?.close();
@@ -188,7 +189,7 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <ScrollView
         contentContainerStyle={[

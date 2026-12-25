@@ -21,6 +21,8 @@ type QueryParams = Record<string, string | number | boolean | undefined | null>;
 const REQUEST_TIMEOUT_MS = 45_000;
 
 interface ApiClientOptions extends Omit<RequestInit, 'body' | 'signal'> {
+  signal?: AbortSignal;
+  timeoutMs?: number;
   /** When true (default), throws AuthError if no token. When false, skips auth entirely. */
   authenticated?: boolean;
   /** When true, attaches token if available but doesn't throw if missing. */
@@ -51,8 +53,16 @@ export async function apiClient<T>(
   path: string,
   options: ApiClientOptions = {},
 ): Promise<T> {
-  const { authenticated = true, authOptional = false, params, body, headers, ...fetchOptions } =
-    options;
+  const {
+    authenticated = true,
+    authOptional = false,
+    params,
+    body,
+    headers,
+    signal,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+    ...fetchOptions
+  } = options;
 
   const requestHeaders: Record<string, string> = {
     ...(headers as Record<string, string>),
@@ -90,7 +100,10 @@ export async function apiClient<T>(
 
   // The timer covers the body too, because reading it can also stall.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort);
 
   let response: Response;
   let text: string;
@@ -109,6 +122,7 @@ export async function apiClient<T>(
     throw new NetworkError();
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 
   if (!response.ok) {

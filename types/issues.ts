@@ -104,10 +104,6 @@ export type UpdateIssueRequest = Required<CreateIssueRequest> & {
   expectedUpdatedAt: string;
 }
 
-export type UpdateIssueStatusRequest = {
-  status: IssueStatus;
-}
-
 export type IssueActionResponse = {
   success: boolean;
   message: string | null;
@@ -116,18 +112,19 @@ export type IssueActionResponse = {
   updatedAt: string | null;
 }
 
+/** The server also takes a location, but the user is told that it is not sent to the AI. */
 export type EnhanceTextRequest = {
   description: string;
-  desiredOutcome?: string | null;
-  communityImpact?: string | null;
+  desiredOutcome: string | null;
+  communityImpact: string | null;
   category: IssueCategory;
-  location?: string | null;
 }
 
 export type EnhanceTextResponse = {
   enhancedDescription: string | null;
   enhancedDesiredOutcome: string | null;
   enhancedCommunityImpact: string | null;
+  /** It failed: the texts are the ones that were sent. */
   usedOriginalText: boolean;
   warning: string | null;
   isRateLimited: boolean;

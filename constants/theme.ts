@@ -36,7 +36,7 @@ export const Colors = {
     accent: '#FCA311',
     success: '#28A745',
     successMuted: '#DCFCE7',
-    error: '#DC3545',
+    error: '#B02A37',
     errorMuted: '#FFF1F0',
     warningMuted: '#FEF3C7',
     cautionMuted: '#FFEDD5',
@@ -124,13 +124,6 @@ export const CategoryColors: Record<IssueCategory, string> = {
   PublicServices: '#8B5CF6',
   Safety: '#EF4444',
   Other: '#6B7280',
-};
-
-export const UrgencyColors: Record<UrgencyLevel, string> = {
-  Low: '#28A745',
-  Medium: '#F59E0B',
-  High: '#F97316',
-  Urgent: '#DC3545',
 };
 
 // ─── Fonts ───────────────────────────────────────────────────────

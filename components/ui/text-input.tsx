@@ -46,6 +46,7 @@ export const TextInput = forwardRef<TextInputInstance, TextInputProps>(
           style,
         ]}
         placeholderTextColor={placeholderColor}
+        accessibilityLabel={label}
         onFocus={(e) => {
           setIsFocused(true);
           onFocus?.(e);

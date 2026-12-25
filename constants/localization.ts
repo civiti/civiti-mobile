@@ -110,12 +110,8 @@ export const Localization = {
 
   // CTAs
   actions: {
-    sendEmail: 'Trimite Email',
-    submitIssue: 'Trimite problema',
-    saveDraft: 'Salvează ca ciornă',
     retry: 'Reîncearcă',
     cancel: 'Anulează',
-    save: 'Salvează',
     close: 'Închide',
     delete: 'Șterge',
     edit: 'Editează',
@@ -125,16 +121,8 @@ export const Localization = {
   // State messages
   states: {
     loading: 'Se încarcă...',
-    empty: 'Nu sunt rezultate',
     emptyIssues: 'Nu există probleme încă',
     emptyComments: 'Fii primul care comentează',
-  },
-
-  // Screen titles
-  screens: {
-    login: 'Autentificare',
-    register: 'Înregistrare',
-    forgotPassword: 'Resetare parolă',
   },
 
   // Filter sheet
@@ -183,7 +171,6 @@ export const Localization = {
     share: 'Distribuie',
     openInMaps: 'Deschide în hărți',
     sendEmail: 'Trimite Email',
-    scrollToAuthorities: 'Vezi autoritățile',
     photoAlt: 'Fotografia problemei',
     vote: 'Votează',
     voteRemove: 'Retrage votul',
@@ -195,8 +182,6 @@ export const Localization = {
     title: 'Comentarii',
     deleted: '[Comentariu șters]',
     hidden: '[Comentariu ascuns]',
-    reply: 'răspuns',
-    replies: 'răspunsuri',
     showReplies: (count: number) => {
       const noun =
         count === 1
@@ -319,14 +304,12 @@ export const Localization = {
     forgotPasswordSubmit: 'Trimite linkul',
     forgotPasswordSuccess:
       'Verifică-ți emailul! Am trimis un link de resetare a parolei.',
-    registerPlaceholder: 'Înregistrarea va fi disponibilă în curând.',
   },
 
   // Registration flow
   register: {
     header: 'Creează un cont',
     displayNameLabel: 'Nume afișat',
-    termsLabel: 'Accept termenii și condițiile',
     termsCheckboxLabel: 'Acceptă termenii',
     termsAcceptPrefix: 'Accept',
     termsLinkText: 'termenii și condițiile',
@@ -393,107 +376,153 @@ export const Localization = {
     },
   },
 
-  // Create wizard
-  wizard: {
-    step1Title: 'Alege categoria',
-    step1Subtitle: 'Ce tip de problemă vrei să raportezi?',
-    step2Title: 'Adaugă fotografii',
-    step2Subtitle: 'Adaugă cel puțin o fotografie a problemei',
-    addPhotos: 'Adaugă fotografii',
-    camera: 'Cameră',
+  // A new issue: camera, place, details
+  newIssue: {
+    // Camera
+    cameraTitle: 'Fotografiază problema',
+    cameraHint: 'Fă 2-4 fotografii: una de ansamblu și una de aproape.',
+    takePhoto: 'Fă o fotografie',
     gallery: 'Galerie',
+    torchOn: 'Pornește lanterna',
+    torchOff: 'Oprește lanterna',
+    done: 'Gata',
+    photo: (n: number) => `Fotografia ${n}`,
+    deletePhoto: (n: number) => `Șterge fotografia ${n}`,
     photoCount: (count: number, max: number) => `${count} din ${max} fotografii`,
-    minPhotos: 'Adaugă cel puțin o fotografie pentru a continua',
-    maxPhotos: 'Ai atins limita de fotografii',
-    permissionDenied: 'Accesul a fost refuzat. Verifică setările aplicației.',
-    uploading: 'Se încarcă...',
-    uploadFailed: 'Încărcarea a eșuat. Încearcă din nou.',
-    deletePhoto: 'Șterge fotografia',
-    next: 'Continuă',
-    back: 'Înapoi',
-    // Step 3 — Details
-    step3Title: 'Detalii problemă',
-    step3Subtitle: 'Descrie problema și selectează locația',
+    photoLimit: (max: number) => `Poți adăuga cel mult ${max} fotografii.`,
+    photoFailed: 'Fotografia nu a putut fi salvată. Încearcă din nou.',
+    cameraDenied:
+      'Civiti nu are acces la cameră. Îl poți permite din Setări sau poți alege fotografii din galerie.',
+    cameraFailed: 'Camera nu a pornit. Poți alege fotografii din galerie.',
+    openSettings: 'Deschide Setări',
+    draftFound: 'Ai o sesizare începută.',
+    startOver: 'Începe alta',
+    startOverTitle: 'Începi altă sesizare?',
+    startOverMessage: 'Fotografiile și textul de până acum se șterg.',
+    closeTitle: 'Păstrezi sesizarea începută?',
+    closeMessage: 'Dacă o păstrezi, o găsești aici data viitoare.',
+    keepDraft: 'Păstrează',
+    deleteDraft: 'Șterge',
+
+    // Place
+    placeTitle: 'Unde este problema?',
+    searchPlaceholder: 'Caută o stradă sau un loc',
+    clearSearch: 'Șterge textul',
+    moveMap: 'Mută harta până când pinul ajunge la locul problemei.',
+    findingAddress: 'Se caută adresa...',
+    useMyLocation: 'Folosește locația mea',
+    locationDenied: 'Civiti nu are acces la locație. Caută adresa sau permite accesul din Setări.',
+    locationOff: 'Locația telefonului este oprită. Pornește-o sau caută adresa.',
+    locationFailed: 'Nu am putut afla unde ești. Caută adresa sau mută harta.',
+    outsideArea:
+      'Civiti funcționează deocamdată doar în București. Mută harta sau caută o adresă din oraș.',
+    nearBorder: 'Locul este la limita dintre sectoare. Verifică sectorul.',
+    noResults: 'Nicio adresă găsită. Încearcă doar numele străzii.',
+    searchFailed: 'Căutarea nu a mers. Verifică conexiunea la internet.',
+    useTypedAddress: (address: string) => `Folosește „${address}”`,
+    addressAtPin: (address: string) => `La pin: ${address}`,
+    useAddressAtPin: 'Folosește adresa de la pin',
+    unknownAddress: 'Nu știm adresa acestui loc. Apasă aici și scrie-o.',
+    addressFailed: 'Adresa nu a putut fi găsită. Verifică conexiunea la internet.',
+    chooseDistrict: 'Sau alege tu sectorul.',
+    confirmPlace: 'Confirmă locul',
+
+    // Details
+    detailsTitle: 'Verifică și trimite',
+    autofilling: 'Completăm din fotografii...',
+    writeMyself: 'Scriu eu',
+    autofilled: 'Completat de AI din fotografiile tale. Verifică și modifică ce vrei.',
+    autofilledWithDetails:
+      'Completat de AI din fotografiile tale, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
+    autofill: 'Completează din fotografii',
+    autofillFailed: 'Nu am putut completa automat. Scrie tu câteva cuvinte.',
+    autofillAgainFailed: 'Noua încercare nu a reușit.',
+    autofillLimit: 'Ai folosit completarea automată de prea multe ori. Poți scrie tu mai departe.',
+    checkField: 'Verifică',
+    notCivic:
+      'Fotografiile nu par să arate o problemă din spațiul public. Dacă ne înșelăm, scrie tu despre ce este vorba.',
+    // The start of the next three. Without numbers, it is not known which photos.
+    inPhotos: (numbers: number[]) => {
+      if (numbers.length === 0) return 'În fotografii';
+      if (numbers.length === 1) return `În fotografia ${numbers[0]}`;
+      return `În fotografiile ${numbers.slice(0, -1).join(', ')} și ${numbers.at(-1)}`;
+    },
+    facesVisible: (inPhotos: string) =>
+      `${inPhotos} par să fie persoane care pot fi recunoscute. Fotografiile vor fi publice.`,
+    platesVisible: (inPhotos: string) =>
+      `${inPhotos} se văd numere de înmatriculare. Fotografiile vor fi publice.`,
+    facesAndPlatesVisible: (inPhotos: string) =>
+      `${inPhotos} par să fie persoane și numere de înmatriculare care pot fi recunoscute. Fotografiile vor fi publice.`,
+    photosLabel: 'Fotografii',
+    changePhotos: 'Modifică fotografiile',
+    categoryLabel: 'Categorie',
     titleLabel: 'Titlu',
-    titlePlaceholder: 'Un titlu scurt și descriptiv',
+    titlePlaceholder: 'De exemplu: Groapă în fața școlii',
     descriptionLabel: 'Descriere',
-    descriptionPlaceholder: 'Descrie problema în detaliu (minim 50 caractere)',
-    urgencyLabel: 'Urgență',
-    desiredOutcomeLabel: 'Rezultat dorit',
-    desiredOutcomePlaceholder: 'Ce rezultat ai dori să vezi?',
-    communityImpactLabel: 'Impact asupra comunității',
-    communityImpactPlaceholder: 'Cum afectează problema comunitatea?',
-    addressLabel: 'Adresă',
-    addressPlaceholder: 'Strada, numărul, sectorul',
-    locationLabel: 'Locație pe hartă',
-    selectLocation: 'Selectează locația',
-    changeLocation: 'Schimbă locația',
-    confirmLocation: 'Confirmă locația',
-    enhanceWithAI: 'Îmbunătățește cu AI',
+    descriptionPlaceholder: 'Spune pe scurt ce se întâmplă',
+    enhance: 'Îmbunătățește cu AI',
     enhancing: 'Se îmbunătățește...',
+    enhanced: 'Text îmbunătățit de AI. Verifică și modifică ce vrei.',
+    enhancedWithDetails:
+      'Text îmbunătățit de AI, inclusiv la „Mai multe detalii”. Verifică și modifică ce vrei.',
+    undoEnhance: 'Revino la textul dinainte',
+    enhanceUndone: 'Textul dinainte este înapoi.',
     enhanceFailed: 'Îmbunătățirea a eșuat. Încearcă din nou.',
-    enhanceRateLimited: 'Prea multe cereri. Încearcă mai târziu.',
+    enhanceUnchanged: 'Textul e deja clar, AI nu a schimbat nimic.',
+    enhanceInterrupted: 'Ai modificat textul, așa că l-am lăsat cum e. Apasă din nou când ai terminat.',
+    placeLabel: 'Loc',
+    changePlace: 'Schimbă locul',
+    authoritiesLabel: 'Autorități responsabile',
+    changeAuthorities: 'Schimbă autoritățile',
+    noAuthorities: 'Nicio autoritate aleasă',
+    authoritiesFailed: 'Nu am putut încărca autoritățile.',
+    moreDetails: 'Mai multe detalii',
+    urgencyLabel: 'Urgență',
+    desiredOutcomeLabel: 'Ce ar trebui făcut',
+    desiredOutcomePlaceholder: 'De exemplu: repararea trotuarului',
+    communityImpactLabel: 'Pe cine afectează',
+    communityImpactPlaceholder: 'De exemplu: copiii care merg la școală',
+    optional: 'opțional',
     charCount: (n: number, max: number) => `${n}/${max}`,
-    titleRequired: 'Titlul este obligatoriu',
-    titleTooLong: 'Titlul nu poate depăși 200 de caractere',
-    descriptionRequired: 'Descrierea este obligatorie',
-    descriptionTooShort: 'Descrierea trebuie să aibă cel puțin 50 de caractere',
-    descriptionTooLong: 'Descrierea nu poate depăși 2000 de caractere',
-    desiredOutcomeRequired: 'Rezultatul dorit este obligatoriu',
-    communityImpactRequired: 'Impactul asupra comunității este obligatoriu',
-    addressRequired: 'Adresa este obligatorie',
-    locationRequired: 'Selectează locația pe hartă',
-    // Step 4 — Authorities
-    step4Title: 'Autorități responsabile',
-    step4Subtitle: 'Selectează autoritățile care ar trebui să rezolve problema',
-    authoritiesSelected: (n: number) =>
-      n === 0
-        ? 'Nicio autoritate selectată'
-        : n === 1
-          ? '1 autoritate selectată'
-          : `${n} autorități selectate`,
-    maxAuthorities: (max: number) => `Poți alege cel mult ${max} autorități.`,
-    addCustomAuthority: 'Adaugă autoritate personalizată',
-    customAuthorityName: 'Nume autoritate',
-    customAuthorityEmail: 'Email autoritate',
-    addAuthority: 'Adaugă',
-    noAuthorities: 'Nu s-au găsit autorități pentru acest sector',
-    noDistrictDetected: 'Sectorul nu a putut fi detectat. Autoritățile vor fi sugerate după selectarea locației.',
-    customNameRequired: 'Numele este obligatoriu',
-    customEmailRequired: 'Emailul este obligatoriu',
-    customEmailInvalid: 'Adresa de email nu este validă',
-    customEmailDuplicate: 'Ai adăugat deja această adresă de email',
+
+    // Authorities
+    authoritiesTitle: 'Cine ar trebui să rezolve?',
+    authoritiesSubtitle: (max: number) => `Alege cel mult ${max} autorități.`,
+    suggestedAuthorities: 'Potrivite pentru această problemă',
+    otherAuthorities: 'Alte autorități',
+    addAuthority: 'Adaugă altă autoritate',
+    authorityName: 'Numele autorității',
+    authorityEmail: 'Emailul autorității',
+    add: 'Adaugă',
+    authorityNameRequired: 'Scrie numele autorității.',
+    authorityEmailInvalid: 'Adresa de email nu este validă.',
+    authorityAlreadyChosen: 'O autoritate cu această adresă de email este deja aleasă.',
     duplicateAuthorities: 'Două autorități au aceeași adresă de email. Șterge una dintre ele.',
-    // Location picker modal
-    locationPickerTitle: 'Selectează locația',
-    tapToPlacePin: 'Atinge harta pentru a plasa un pin',
-    geocoding: 'Se caută adresa...',
-    searchAddressPlaceholder: 'Caută adresă...',
-    searchNoResults: 'Nu s-au găsit rezultate pentru această adresă',
-    searchFailed: 'Căutarea a eșuat. Verifică conexiunea la internet.',
-    geocodeFailed: 'Adresa nu a putut fi determinată. Mută pinul pentru a reîncerca.',
-    // Step 5 — Review & Submit
-    step5Title: 'Revizuire problemă',
-    step5Subtitle: 'Verifică detaliile și trimite',
-    sectionPhotos: 'Fotografii',
-    sectionDetails: 'Detalii',
-    sectionLocation: 'Locație',
-    sectionAuthorities: 'Autorități',
-    noPhotos: 'Nicio fotografie adăugată',
-    noAuthoritiesSelected: 'Nicio autoritate selectată',
-    noLocation: 'Locația nu a fost selectată',
-    submitting: 'Se trimite...',
-    submitSuccess: 'Problema a fost trimisă!',
-    submitSuccessSubtitle: 'Vei fi notificat când autoritățile răspund.',
-    submitFailed: 'Trimiterea a eșuat. Încearcă din nou.',
-    submitRateLimited: 'Prea multe cereri. Încearcă mai târziu.',
-    draftSaved: 'Ciorna a fost salvată',
-    draftResumeTitle: 'Ciornă găsită',
-    draftResumeMessage: 'Ai o ciornă nesalvată. Dorești să continui?',
-    draftResumeYes: 'Da, continuă',
-    draftResumeNo: 'Nu, începe din nou',
+    maxAuthorities: (max: number) => `Poți alege cel mult ${max} autorități.`,
+
+    // Sending
+    send: 'Trimite',
+    uploadingPhotos: 'Se încarcă fotografiile...',
+    sendAfterUpload:
+      'Rămâi pe acest ecran. Trimitem problema imediat ce se încarcă fotografiile.',
+    uploadFailed: 'Unele fotografii nu s-au încărcat.',
+    retryPhoto: (n: number) => `Încarcă din nou fotografia ${n}`,
+    missingPhoto: 'Adaugă cel puțin o fotografie.',
+    missingPlace: 'Alege locul problemei.',
+    missingCategory: 'Alege categoria.',
+    missingTitle: 'Scrie un titlu.',
+    shortDescription: (min: number) => `Descrie problema în cel puțin ${min} caractere.`,
+    missingAuthority: 'Alege cel puțin o autoritate.',
+    sendFailed: 'Trimiterea a eșuat. Încearcă din nou.',
+    // The connection dropped or the server had a problem, so it may have arrived all the same.
+    sendUnsure:
+      'Nu știm dacă problema a ajuns la noi. Verifică în „Ale mele” înainte să o trimiți din nou.',
+
+    // Sent
+    sentTitle: 'Problema a fost trimisă la verificare!',
+    sentMessage:
+      'Un administrator o verifică înainte să apară public. Te anunțăm când apare, ca să poți trimite emailul către autorități.',
     viewMyIssues: 'Vezi problemele mele',
-    missingRequired: 'Completează toate câmpurile obligatorii înainte de a trimite.',
   },
 
   // My Issues
@@ -515,26 +544,14 @@ export const Localization = {
     conflictMessage:
       'Problema s-a schimbat de când ai deschis-o. Reîncarcă pentru a vedea versiunea de acum. Ce ai scris aici și nu a fost salvat se pierde.',
     reload: 'Reîncarcă',
-    adminFeedback: 'Feedback admin',
     saving: 'Se salvează...',
     saveSuccess: 'Modificările au fost salvate',
     saveError: 'Eroare la salvare',
-    titleRequired: 'Titlul este obligatoriu',
-    descriptionTooShort: (min: number) => `Descrierea trebuie să aibă cel puțin ${min} caractere`,
-    titleLabel: 'Titlu',
-    titlePlaceholder: 'Un titlu scurt și descriptiv',
-    descriptionLabel: 'Descriere',
-    descriptionPlaceholder: 'Descrie problema în detaliu',
-    photosLabel: 'Fotografii',
     addPhotos: 'Adaugă fotografii',
     camera: 'Cameră',
-    gallery: 'Galerie',
-    photoCount: (count: number, max: number) => `${count} din ${max} fotografii`,
     permissionDenied: 'Accesul a fost refuzat. Verifică setările aplicației.',
     uploading: 'Se încarcă...',
     uploadFailed: 'Încărcarea a eșuat. Încearcă din nou.',
-    deletePhoto: 'Șterge fotografia',
-    maxPhotos: 'Ai atins limita de fotografii',
   },
 
   // Profile
@@ -624,7 +641,7 @@ export const Localization = {
     accountSection: 'Cont',
     blockedUsersRow: 'Utilizatori blocați',
     aiSection: 'Asistență AI',
-    aiText: 'Trimite textul sesizării către AI când cer îmbunătățirea lui',
+    aiReports: 'Completează și îmbunătățește sesizările cu AI',
     legalSection: 'Legal',
     privacyPolicy: 'Politica de confidențialitate',
     termsOfService: 'Termeni și condiții',
@@ -639,11 +656,11 @@ export const Localization = {
     toggleFailed: 'Actualizarea setării a eșuat.',
   },
 
-  // Asked once before text goes to the AI provider
+  // Asked once, before the first photos or texts go to the AI provider
   aiConsent: {
     title: 'Folosești ajutorul AI?',
     message:
-      'Textul, categoria și adresa sesizării vor fi trimise către Anthropic (serviciul Claude), o companie din SUA, care propune o formulare mai clară. Numele tău nu este trimis.\n\nPoți scrie sesizarea și fără AI. Îți poți schimba alegerea din Setări.',
+      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },
@@ -658,15 +675,6 @@ export const Localization = {
     permissionDeniedMessage: 'Poți activa notificările oricând din Setări.',
     registrationFailedTitle: 'Eroare la notificări',
     registrationFailed: 'Înregistrarea pentru notificări a eșuat.',
-  },
-
-  // Placeholder captions (dev-only, describes which story builds the real screen)
-  placeholderCaptions: {
-    issues: 'Placeholder — S06 will build the full issues list.',
-    create: 'Placeholder — S13 will build the create wizard.',
-    myIssues: 'Placeholder — S16 will build the real screen.',
-    profile: 'Placeholder — S17 will build the real screen.',
-    login: 'Placeholder — S11 will build the login UI.',
   },
 
   // Report
@@ -738,7 +746,6 @@ export const Localization = {
 
   // Placeholders
   placeholders: {
-    search: 'Caută...',
     email: 'Email',
     password: 'Parolă',
     name: 'Nume',

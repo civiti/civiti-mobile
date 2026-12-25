@@ -8,6 +8,7 @@ import { Localization } from '@/constants/localization';
 import { apiClient } from '@/services/api-client';
 import { ApiError } from '@/services/errors';
 import { clearStoredPushToken } from '@/services/notifications';
+import { deleteSavedDraft } from '@/store/issue-draft-context';
 
 const mockSignOut = jest.fn(async () => ({ error: null }));
 const mockReplace = jest.fn();
@@ -15,7 +16,8 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), replace: 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-let mockUser: object | null = null;
+const ana = { id: 'ana', app_metadata: {} };
+let mockUser: object | null = ana;
 jest.mock('@/store/auth-context', () => ({ useAuth: () => ({ signOut: mockSignOut, user: mockUser }) }));
 jest.mock('expo-apple-authentication', () => ({ signInAsync: jest.fn() }));
 const mockProfile = { data: { displayName: 'Ana' }, isLoading: false, isError: false };
@@ -23,6 +25,7 @@ jest.mock('@/hooks/use-profile', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/components/loading-skeleton', () => ({ LoadingSkeleton: () => null }));
 jest.mock('@/services/api-client', () => ({ apiClient: jest.fn() }));
 jest.mock('@/services/notifications', () => ({ clearStoredPushToken: jest.fn(async () => undefined) }));
+jest.mock('@/store/issue-draft-context', () => ({ deleteSavedDraft: jest.fn(async () => undefined) }));
 
 const text = Localization.settings;
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -40,7 +43,7 @@ async function confirmDeletion() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUser = null;
+  mockUser = ana;
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
@@ -54,22 +57,27 @@ it('deletes the account, then clears this phone', async () => {
     body: { confirmation: 'DELETE' },
   });
   expect(clearStoredPushToken).toHaveBeenCalled();
+  expect(deleteSavedDraft).toHaveBeenCalledWith('ana');
   expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  // Deleting the uploaded photos of the draft needs the session.
+  const [draftOrder] = jest.mocked(deleteSavedDraft).mock.invocationCallOrder;
+  expect(draftOrder).toBeLessThan(mockSignOut.mock.invocationCallOrder[0]);
 });
 
-it('keeps notifications and the session when the deletion fails', async () => {
+it('keeps notifications, the session and the unfinished report when the deletion fails', async () => {
   jest.mocked(apiClient).mockRejectedValue(new ApiError(500, 'boom'));
   await confirmDeletion();
 
   await waitFor(() => expect(alert).toHaveBeenLastCalledWith(text.deleteFailed));
   expect(clearStoredPushToken).not.toHaveBeenCalled();
+  expect(deleteSavedDraft).not.toHaveBeenCalled();
   expect(mockSignOut).not.toHaveBeenCalled();
 });
 
 describe('for someone who uses Sign in with Apple', () => {
   const signInAsync = jest.mocked(AppleAuthentication.signInAsync);
   beforeEach(() => {
-    mockUser = { app_metadata: { providers: ['email', 'apple'] } };
+    mockUser = { ...ana, app_metadata: { providers: ['email', 'apple'] } };
     jest.mocked(apiClient).mockResolvedValue(undefined);
   });
 

@@ -76,7 +76,7 @@ export default function MyIssuesScreen() {
   );
 
   const handleCreatePress = useCallback(() => {
-    router.push('/create');
+    router.navigate('/new-issue');
   }, [router]);
 
   const handleEndReached = useCallback(() => {

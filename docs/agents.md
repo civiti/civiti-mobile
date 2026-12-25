@@ -23,6 +23,22 @@ Romanian only. All strings in `constants/localization.ts` — never inline.
 
 ---
 
+## Reporting and Editing an Issue
+
+Read "New Report" in `docs/architecture.md` first.
+
+1. A rule about what a report contains belongs in the reducer (`store/issue-draft.ts`), with a test. New reports and edits both use it.
+2. Change the form, the place picker or the authority picker once, for both flows: `report-form.tsx`, `place-picker.tsx`, `authority-picker.tsx`.
+3. Every extra tap, dialog or sentence in the new report has to earn its place. `__tests__/new-issue-flow.test.tsx` fails when a returning user needs more taps.
+
+---
+
+## Keyboard
+
+Use `KeyboardAvoidingView` with `behavior="padding"` on both platforms. Android no longer resizes the window for the keyboard.
+
+---
+
 ## Icon System
 
 1. SF Symbol name → MaterialIcons mapping in `components/ui/icon-symbol.tsx`
