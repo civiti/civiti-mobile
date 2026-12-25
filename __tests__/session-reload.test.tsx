@@ -115,6 +115,8 @@ it('forgets what belongs to one account when another one signs in over it', asyn
 
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   client.setQueryData(['user', 'profile'], 'profile of ana');
+  // A report that was opened before: it says whether Ana voted.
+  client.setQueryData(['issues', 'opened'], 'vote of ana');
   await render(
     <QueryClientProvider client={client}>
       <AuthProvider>
@@ -126,4 +128,5 @@ it('forgets what belongs to one account when another one signs in over it', asyn
   expect(screen.getByText('profile of ana')).toBeTruthy();
   await act(async () => mockAuth.tell('SIGNED_IN', sessionOf('ion')));
   expect(await screen.findByText('Bearer ion')).toBeTruthy();
+  expect(client.getQueryData(['issues', 'opened'])).toBeUndefined();
 });

@@ -91,9 +91,12 @@ it('does not try a code again, which Android brings back at a later start, so a 
   await resetPassword('ana@x.ro');
   await signInWithResetCode('code-1');
   await resetPassword('ana@x.ro');
+  await signInWithResetCode('code-2');
+  await resetPassword('ana@x.ro');
+  // The link that started the app stays the first one, also after another was opened.
   expect(await signInWithResetCode('code-1')).toEqual({ error: null, isReset: false });
-  expect(usedCodes()).toBe(1);
-  expect(await signInWithResetCode('code-2')).toEqual({ error: null, isReset: true });
+  expect(usedCodes()).toBe(2);
+  expect(await signInWithResetCode('code-3')).toEqual({ error: null, isReset: true });
 });
 
 it('says when the code is refused', async () => {

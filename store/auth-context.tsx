@@ -76,7 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadedFor.current = userId;
     // A reset link can sign in another account without signing out the first.
     if (previousId && userId) {
-      void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== 'issues' });
+      void queryClient.resetQueries({
+        predicate: (query) => query.queryKey[0] !== 'issues' || !query.isActive(),
+      });
     }
     void queryClient
       .cancelQueries({ queryKey: ['issues'] })

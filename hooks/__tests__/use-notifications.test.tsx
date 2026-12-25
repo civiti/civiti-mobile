@@ -201,6 +201,21 @@ describe('the question about notifications', () => {
     expect(questions()).toHaveLength(0);
   });
 
+  it('registers the phone again when another account signs in without signing out', async () => {
+    jest.mocked(getStoredPushToken).mockResolvedValue('old');
+    jest.mocked(isTokenRegistered).mockImplementation(async (userId) => userId === 'ana');
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    expect(registerPushTokenWithBackend).not.toHaveBeenCalled();
+    await setSession({ user: { id: 'ion' } });
+    await pass(2000);
+    jest.mocked(getStoredPushToken).mockResolvedValue(null);
+    jest.mocked(isTokenRegistered).mockResolvedValue(true);
+    expect(registerPushTokenWithBackend).toHaveBeenCalledTimes(1);
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old', 'ion');
+  });
+
   describe('for someone who is reporting', () => {
     const openCameraAfterSigningIn = async () => {
       await renderRouter(app, { initialUrl: '/login?next=new-issue' });

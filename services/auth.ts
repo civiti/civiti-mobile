@@ -1,5 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/constants/api';
-import { LAST_LINK_CODE_KEY } from '@/constants/storage-keys';
+import { TRIED_LINK_CODES_KEY } from '@/constants/storage-keys';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
@@ -342,12 +342,14 @@ export function resetPassword(email: string) {
  * the same address and can start the app afresh on Android, or it was tried before.
  */
 export async function signInWithResetCode(code: string) {
-  // Android opens the app again with the link that first started it, even days later. Trying its
-  // code once more would also make a newer link useless.
-  if ((await AsyncStorage.getItem(LAST_LINK_CODE_KEY).catch(() => null)) === code) {
-    return { error: null, isReset: false };
-  }
-  await AsyncStorage.setItem(LAST_LINK_CODE_KEY, code).catch(() => undefined);
+  // Android opens the app again with the link that first started it, even days and other links
+  // later. Trying its code once more would also make a newer link useless.
+  const stored = await AsyncStorage.getItem(TRIED_LINK_CODES_KEY).catch(() => null);
+  const tried = stored?.split(' ') ?? [];
+  if (tried.includes(code)) return { error: null, isReset: false };
+  await AsyncStorage.setItem(TRIED_LINK_CODES_KEY, [...tried, code].slice(-10).join(' ')).catch(
+    () => undefined,
+  );
 
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   // auth-js remembers what it asked the code for. Its types leave this out.
