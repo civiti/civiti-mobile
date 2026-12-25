@@ -110,6 +110,12 @@ export function CommentInputBar({ issueId, replyingTo, onClearReply, onReplySucc
           )}
         </Pressable>
       </View>
+
+      {text.trim() ? (
+        <ThemedText type="caption" style={{ color: textSecondary }}>
+          {Localization.comments.publicNote}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

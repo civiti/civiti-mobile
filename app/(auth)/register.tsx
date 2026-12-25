@@ -14,6 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import {
@@ -311,6 +312,8 @@ export default function RegisterScreen() {
                   <ThemedText type="link">{Localization.register.termsLinkText}</ThemedText>
                 </Pressable>
               </View>
+
+              <PrivacyPolicyLink />
 
               {error && (
                 <View

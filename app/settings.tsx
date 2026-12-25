@@ -11,7 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Toggle } from '@/components/ui/toggle';
-import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
+import { CONTACT_EMAIL, PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useProfile } from '@/hooks/use-profile';
@@ -39,6 +39,7 @@ export default function SettingsScreen() {
   const { data, isLoading, isError, refetch } = useProfile();
 
   const textColor = useThemeColor({}, 'text');
+  const textSecondary = useThemeColor({}, 'textSecondary');
   const surfaceColor = useThemeColor({}, 'surface');
   const borderColor = useThemeColor({}, 'border');
 
@@ -292,6 +293,22 @@ export default function SettingsScreen() {
               <ThemedText type="body">{Localization.settings.communityGuidelines}</ThemedText>
               <IconSymbol name="chevron.right" size={20} color={textColor} />
             </Pressable>
+            <View style={[styles.rowDivider, { backgroundColor: borderColor }]} />
+            <Pressable
+              style={[styles.linkRow, styles.contactRow]}
+              onPress={() =>
+                Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() =>
+                  Alert.alert(Localization.settings.contactFailed(CONTACT_EMAIL)),
+                )
+              }
+              hitSlop={4}
+              accessibilityRole="link"
+            >
+              <ThemedText type="body">{Localization.settings.contact}</ThemedText>
+              <ThemedText type="body" style={[styles.contactEmail, { color: textSecondary }]}>
+                {CONTACT_EMAIL}
+              </ThemedText>
+            </Pressable>
           </View>
         </View>
 
@@ -383,6 +400,15 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
+  },
+  // With large text the address moves below the label instead of leaving the card.
+  contactRow: {
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    columnGap: Spacing.md,
+  },
+  contactEmail: {
+    flexShrink: 1,
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,

@@ -11,3 +11,5 @@ export const SUPABASE_PUBLISHABLE_KEY =
 export const PRIVACY_POLICY_URL = 'https://civiti.ro/privacy';
 
 export const TERMS_OF_SERVICE_URL = 'https://civiti.ro/terms';
+
+export const CONTACT_EMAIL = 'contact@civiti.ro';

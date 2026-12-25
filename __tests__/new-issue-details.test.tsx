@@ -234,6 +234,12 @@ afterEach(() => client.clear());
 // ─── Tests ──────────────────────────────────────────────────────
 
 describe('sending', () => {
+  it('says what becomes public before anything is sent', async () => {
+    await open(finished);
+    expect(await screen.findByText(text.publicNote)).toBeTruthy();
+    expect(screen.getByText(text.send)).toBeTruthy();
+  });
+
   it('sends what the AI filled in with a single tap', async () => {
     await open({ ...EMPTY_DRAFT, photos: [photo('a', null)], place });
     await screen.findByDisplayValue('Mașini pe trotuar');
