@@ -237,6 +237,7 @@ export const Localization = {
     promptYes: 'Da, am trimis',
     promptNo: 'Nu',
     sentSuccess: 'Mulțumim! Emailul a fost numărat.',
+    sentNotCounted: 'Mulțumim! Pentru aceeași problemă numărăm cel mult un email pe oră.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
@@ -299,6 +300,7 @@ export const Localization = {
     orDivider: 'sau',
     errors: {
       invalidCredentials: 'Email sau parolă incorectă',
+      emailNotConfirmed: 'Confirmă întâi adresa de email, din linkul pe care ți l-am trimis.',
       oauthFailed: 'Autentificarea a eșuat. Încearcă din nou.',
       emailRequired: 'Emailul este obligatoriu',
       passwordRequired: 'Parola este obligatorie',
@@ -309,7 +311,7 @@ export const Localization = {
       'Introdu adresa de email și îți vom trimite un link de resetare.',
     forgotPasswordSubmit: 'Trimite linkul',
     forgotPasswordSuccess:
-      'Verifică-ți emailul! Am trimis un link de resetare a parolei.',
+      'Verifică-ți emailul! Am trimis un link de resetare a parolei. Deschide-l pe acest telefon.',
   },
 
   // Registration flow
@@ -371,12 +373,15 @@ export const Localization = {
     confirmPasswordLabel: 'Confirmă parola',
     submitButton: 'Schimbă parola',
     success: 'Parola a fost schimbată cu succes!',
-    noSession:
-      'Nu ai o sesiune activă de resetare. Solicită un nou link.',
+    continue: 'Continuă',
+    invalidLink:
+      'Linkul a expirat, a fost deja folosit sau a fost cerut de pe alt telefon.',
+    requestNewLink: 'Cere un link nou',
     errors: {
       passwordTooShort: 'Parola trebuie să aibă cel puțin 6 caractere',
       passwordsMismatch: 'Parolele nu se potrivesc',
       updateFailed: 'Schimbarea parolei a eșuat. Încearcă din nou.',
+      samePassword: 'Alege o parolă diferită de cea veche.',
       sessionExpired: 'Sesiunea a expirat. Solicită un nou link de resetare.',
     },
   },

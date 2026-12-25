@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,8 +64,11 @@ export default function ForgotPasswordScreen() {
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
       behavior="padding"
+      // On iOS the list moves by itself: this view would ignore that the window starts lower.
+      enabled={Platform.OS !== 'ios'}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + Spacing['3xl'], paddingBottom: insets.bottom + Spacing.lg },

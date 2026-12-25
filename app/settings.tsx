@@ -143,12 +143,12 @@ export default function SettingsScreen() {
             console.warn('[settings] Sign out after delete failed:', error);
           }
           queryClient.clear();
-          router.replace('/');
+          router.dismissTo('/');
         })
         .catch((err) => {
           console.warn('[settings] Sign out unexpected error:', err);
           queryClient.clear();
-          router.replace('/');
+          router.dismissTo('/');
         });
     },
     onError: (err) => {

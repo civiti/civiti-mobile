@@ -214,7 +214,7 @@ Scrollable single view:
 
 ### Forgot / Reset Password
 - **Forgot**: email input → Supabase `resetPasswordForEmail`
-- **Reset**: deep link target (`civitimobile://auth/reset-password`), new password form
+- **Reset**: opened by the link in the email (`civitimobile://auth/callback?code=…`), new password form
 
 ### Token Management
 `expo-secure-store` for session. JWT Bearer header on API calls. Auto-refresh via Supabase client. 401 → clear session, present login modal.

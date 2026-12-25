@@ -84,7 +84,7 @@ export default function RegisterScreen() {
       setError(Localization.auth.errors.invalidEmail);
       return false;
     }
-    if (password.trim().length < MIN_PASSWORD_LENGTH) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError(Localization.register.errors.passwordTooShort);
       return false;
     }
@@ -103,7 +103,7 @@ export default function RegisterScreen() {
     try {
       const { data, error: authError } = await signUp(
         email.trim(),
-        password.trim(),
+        password,
         { display_name: displayName.trim() },
       );
       if (authError) {
@@ -116,6 +116,9 @@ export default function RegisterScreen() {
         } else {
           setError(Localization.register.errors.signUpFailed);
         }
+      } else if (data.user?.identities?.length === 0) {
+        // Supabase doesn't call this an error, and sends no email to an address that has an account.
+        setError(Localization.register.errors.emailAlreadyRegistered);
       } else if (!data.session) {
         // Email confirmation required — don't navigate to profile yet
         setConfirmationSent(true);
@@ -205,8 +208,11 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
       behavior="padding"
+      // On iOS the list moves by itself: this view would ignore that the window starts lower.
+      enabled={Platform.OS !== 'ios'}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + Spacing['3xl'], paddingBottom: insets.bottom + Spacing.lg },
@@ -349,24 +355,24 @@ export default function RegisterScreen() {
                 disabled={anyLoading}
               />
             </View>
-
-            {/* Link to login */}
-            <View style={styles.loginRow}>
-              <ThemedText type="body" style={{ color: textSecondary }}>
-                {Localization.register.hasAccount}{' '}
-              </ThemedText>
-              <Pressable
-                onPress={() => router.back()}
-                disabled={anyLoading}
-                hitSlop={12}
-                accessibilityRole="link"
-                accessibilityLabel={Localization.register.login}
-              >
-                <ThemedText type="link">{Localization.register.login}</ThemedText>
-              </Pressable>
-            </View>
           </>
         )}
+
+        {/* Link to login */}
+        <View style={styles.loginRow}>
+          <ThemedText type="body" style={{ color: textSecondary }}>
+            {Localization.register.hasAccount}{' '}
+          </ThemedText>
+          <Pressable
+            onPress={() => router.back()}
+            disabled={anyLoading}
+            hitSlop={12}
+            accessibilityRole="link"
+            accessibilityLabel={Localization.register.login}
+          >
+            <ThemedText type="link">{Localization.register.login}</ThemedText>
+          </Pressable>
+        </View>
       </ScrollView>
 
       {/* Terms confirmation bottom sheet (shown after OAuth success) */}
@@ -383,13 +389,13 @@ export default function RegisterScreen() {
             variant="primary"
             title={Localization.register.termsPromptAccept}
             onPress={() => void handleTermsAccept()}
+            isLoading={termsLoading}
             disabled={termsLoading}
           />
           <Button
             variant="ghost"
             title={Localization.register.termsPromptDecline}
             onPress={handleTermsDecline}
-            isLoading={termsLoading}
             disabled={termsLoading}
           />
         </View>

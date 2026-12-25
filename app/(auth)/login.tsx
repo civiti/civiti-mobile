@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,6 +22,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signInWithEmail } from '@/services/auth';
+import { getSignInErrorMessage } from '@/utils/error-message';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -37,6 +39,7 @@ export default function LoginScreen() {
     else router.back();
   }, [next]);
 
+  const passwordRef = useRef<TextInputInstance>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export default function LoginScreen() {
       const { error: authError } = await signInWithEmail(trimmedEmail, password);
       if (authError) {
         console.warn('[auth] Email sign-in error:', authError.message);
-        setError(Localization.auth.errors.invalidCredentials);
+        setError(getSignInErrorMessage(authError));
       } else {
         leave();
       }
@@ -113,8 +116,11 @@ export default function LoginScreen() {
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
       behavior="padding"
+      // On iOS the list moves by itself: this view would ignore that the window starts lower.
+      enabled={Platform.OS !== 'ios'}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + Spacing['3xl'], paddingBottom: insets.bottom + Spacing.lg },
@@ -170,9 +176,11 @@ export default function LoginScreen() {
             autoComplete="email"
             textContentType="emailAddress"
             returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             editable={!anyLoading}
           />
           <TextInput
+            ref={passwordRef}
             label={Localization.auth.passwordLabel}
             placeholder={Localization.placeholders.password}
             value={password}

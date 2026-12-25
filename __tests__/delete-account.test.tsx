@@ -11,8 +11,8 @@ import { clearStoredPushToken } from '@/services/notifications';
 import { deleteSavedDraft } from '@/store/issue-draft-context';
 
 const mockSignOut = jest.fn(async () => ({ error: null }));
-const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), replace: mockReplace }) }));
+const mockDismissTo = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), dismissTo: mockDismissTo }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -51,7 +51,7 @@ it('deletes the account, then clears this phone', async () => {
   jest.mocked(apiClient).mockResolvedValue(undefined);
   await confirmDeletion();
 
-  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
   expect(apiClient).toHaveBeenCalledWith('/user/account/delete', {
     method: 'POST',
     body: { confirmation: 'DELETE' },
@@ -85,7 +85,7 @@ describe('for someone who uses Sign in with Apple', () => {
     signInAsync.mockResolvedValue({ authorizationCode: 'code' } as never);
     await confirmDeletion();
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(alert.mock.lastCall?.[1]).toContain(text.deleteConfirmApple);
     expect(jest.mocked(apiClient).mock.lastCall?.[1]?.body).toEqual({
       confirmation: 'DELETE',
@@ -97,7 +97,7 @@ describe('for someone who uses Sign in with Apple', () => {
     signInAsync.mockRejectedValue(new Error('unavailable'));
     await confirmDeletion();
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'));
     expect(jest.mocked(apiClient).mock.lastCall?.[1]?.body).toEqual({ confirmation: 'DELETE' });
   });
 

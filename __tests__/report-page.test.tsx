@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, type AlertButton } from 'react-native';
 
 import IssueDetailScreen from '@/app/issues/[id]';
 import { Localization } from '@/constants/localization';
 import { apiClient } from '@/services/api-client';
+import { NetworkError } from '@/services/errors';
 
 const mockOpenInstructions = jest.fn();
+const mockBack = jest.fn();
+const mockRouter = { back: mockBack, push: jest.fn() };
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   useLocalSearchParams: () => ({ id: 'issue-1' }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -37,11 +40,22 @@ jest.mock('@/components/loading-skeleton', () => ({
   SkeletonBlock: () => null,
 }));
 
-/** Opens the report as the server sends it, with a status in lower case, and taps the button. */
-async function sendEmailFor(status: string) {
+const comment = {
+  id: 'c1',
+  issueId: 'issue-1',
+  content: 'Și la mine.',
+  helpfulCount: 0,
+  createdAt: '2026-12-01T08:00:00Z',
+  updatedAt: '2026-12-01T08:00:00Z',
+  parentCommentId: null,
+  user: { id: 'ion', displayName: 'Ion' },
+};
+let client: QueryClient;
+/** Opens the report as the server sends it, with a status in lower case. */
+async function openReport(status: string, author = 'ana') {
   jest.mocked(apiClient).mockImplementation(async (path) =>
     String(path).endsWith('/comments')
-      ? { items: [], totalItems: 0, page: 1, pageSize: 20, totalPages: 0 }
+      ? { items: [comment], totalItems: 1, page: 1, pageSize: 20, totalPages: 1 }
       : {
           id: 'issue-1',
           title: 'Groapă în asfalt',
@@ -57,15 +71,20 @@ async function sendEmailFor(status: string) {
           updatedAt: '2026-12-01T08:00:00Z',
           photos: [],
           authorities: [{ authorityId: 'a1', name: 'Primăria', email: 'p@x.ro', isPredefined: true }],
-          user: { id: 'ana', name: 'Ana', photoUrl: null },
+          user: { id: author, name: 'Autor', photoUrl: null },
         },
   );
+  client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false }, mutations: { gcTime: Infinity } } });
   await render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}>
+    <QueryClientProvider client={client}>
       <IssueDetailScreen />
     </QueryClientProvider>,
   );
-  await fireEvent.press(await screen.findByText(Localization.authority.sendEmail));
+  await screen.findByText(Localization.authority.sendEmail);
+}
+async function sendEmailFor(status: string) {
+  await openReport(status);
+  await fireEvent.press(screen.getByText(Localization.authority.sendEmail));
 }
 
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -81,4 +100,29 @@ it.each(['underReview', 'rejected', 'cancelled'])('sends none while the report i
   await sendEmailFor(status);
   expect(alert).toHaveBeenCalledWith(Localization.email.onlyActive);
   expect(mockOpenInstructions).not.toHaveBeenCalled();
+});
+
+it('stays on screen when it cannot be loaded again', async () => {
+  await openReport('active');
+  jest.mocked(apiClient).mockRejectedValue(new NetworkError());
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['issues', 'detail', 'issue-1'] });
+    // The screen hears about it a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(client.getQueryState(['issues', 'detail', 'issue-1'])?.status).toBe('error');
+  expect(screen.getByText('O groapă mare.')).toBeTruthy();
+});
+
+it.each<[string, string, number]>([
+  ['closes the report when its author is blocked, because the server hides it then', 'ion', 1],
+  ['stays open when someone who only commented is blocked', 'ana', 0],
+])('%s', async (_name, author, timesBack) => {
+  const text = Localization.blockedUsers;
+  await openReport('active', author);
+  await fireEvent.press(await screen.findByLabelText(text.blockAction));
+  const buttons = alert.mock.lastCall?.[2] as AlertButton[];
+  await act(async () => buttons.find((b) => b.text === text.blockConfirmYes)?.onPress?.());
+  await waitFor(() => expect(alert).toHaveBeenLastCalledWith(text.blockSuccess));
+  expect(mockBack).toHaveBeenCalledTimes(timesBack);
 });

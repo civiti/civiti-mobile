@@ -694,11 +694,17 @@ describe('what is missing', () => {
     await layOut(text.titleLabel, { y: 200 });
     await layOut(text.descriptionLabel, { y: 300 });
     expect(screen.queryByText(text.missingTitle)).toBeNull();
+    const focused = { measureLayout: (_: unknown, onMeasured: (...frame: number[]) => void) => onMeasured(0, 900, 300, 100) };
+    const focus = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(focused as never);
+    jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => void focus.mockReturnValue(null as never));
     await send();
 
     expect(screen.getByText(text.missingTitle)).toBeOnTheScreen();
     expect(screen.getByText(text.shortDescription(10))).toBeOnTheScreen();
     expect(screen.queryByText(text.missingCategory)).toBeNull();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 284, animated: true });
+    // The new text made the form longer. The field with the cursor must not pull it back.
+    await tell('contentSizeChange', text.moreDetails);
     expect(scrollTo).toHaveBeenLastCalledWith({ y: 284, animated: true });
     expect(createIssue).not.toHaveBeenCalled();
 

@@ -39,15 +39,16 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
       sheetRef.current?.close();
     }, []);
 
-    const handleSheetChange = useCallback((index: number) => {
-      if (index === -1 && pendingContinueRef.current) {
+    // Not onChange: it says nothing when the button is tapped while the sheet is still sliding up.
+    const handleClose = useCallback(() => {
+      if (pendingContinueRef.current) {
         pendingContinueRef.current = false;
         onContinueRef.current?.();
       }
     }, []);
 
     return (
-      <ThemedBottomSheet ref={sheetRef} onChange={handleSheetChange}>
+      <ThemedBottomSheet ref={sheetRef} onClose={handleClose}>
         <ThemedText type="h3">{Localization.email.instructionsTitle}</ThemedText>
 
         <ThemedText type="body">{Localization.email.instructionsBody}</ThemedText>

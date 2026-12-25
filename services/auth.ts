@@ -111,6 +111,7 @@ export function signInWithEmail(email: string, password: string) {
   return supabase.auth.signInWithPassword({ email, password });
 }
 
+/** Opens the app. Supabase accepts only addresses from its own list, and of ours just this one. */
 const REDIRECT_URI = 'civitimobile://auth/callback';
 
 /** Extract OAuth params from both PKCE (?code=) and implicit (#access_token=) redirects. */
@@ -307,7 +308,15 @@ export function onAuthStateChange(
 }
 
 export function resetPassword(email: string) {
-  return supabase.auth.resetPasswordForEmail(email);
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo: REDIRECT_URI });
+}
+
+/**
+ * Signs in with the code from a reset link, to choose a new password. A code can be tried once,
+ * and only on the phone that asked for the link.
+ */
+export function signInWithResetCode(code: string) {
+  return supabase.auth.exchangeCodeForSession(code);
 }
 
 export function updatePassword(newPassword: string) {

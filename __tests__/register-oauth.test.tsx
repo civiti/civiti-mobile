@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 
 import RegisterScreen from '@/app/(auth)/register';
 import { Localization } from '@/constants/localization';
-import { performOAuthSignIn } from '@/services/auth';
+import { performOAuthSignIn, signUp } from '@/services/auth';
 import { NetworkError } from '@/services/errors';
 import { getUserProfile } from '@/services/user';
 
@@ -84,4 +84,31 @@ it('waits for the public name instead of replacing it when the profile does not 
 
   await accept();
   expectToContinueAs('Ani');
+});
+
+describe('with email and password', () => {
+  const register = async (identities: object[]) => {
+    jest.mocked(signUp).mockResolvedValue({ data: { user: { identities }, session: null }, error: null } as never);
+    await render(<RegisterScreen />);
+    await fireEvent.changeText(screen.getByLabelText(text.displayNameLabel), 'Ana');
+    await fireEvent.changeText(screen.getByLabelText(Localization.auth.emailLabel), 'ana@x.ro');
+    await fireEvent.changeText(screen.getByLabelText(Localization.auth.passwordLabel), ' parola ');
+    await fireEvent.press(screen.getByRole('checkbox'));
+    await fireEvent.press(screen.getByText(text.submitButton));
+    await act(async () => undefined);
+  };
+
+  it('keeps the way to signing in after the confirmation email is sent', async () => {
+    await register([{}]);
+    expect(signUp).toHaveBeenCalledWith('ana@x.ro', ' parola ', { display_name: 'Ana' });
+    expect(screen.getByText(text.emailConfirmationSent)).toBeTruthy();
+    await fireEvent.press(screen.getByText(text.login));
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('says that the address already has an account, instead of promising an email', async () => {
+    await register([]);
+    expect(screen.getByText(text.errors.emailAlreadyRegistered)).toBeTruthy();
+    expect(screen.queryByText(text.emailConfirmationSent)).toBeNull();
+  });
 });

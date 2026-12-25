@@ -7,7 +7,6 @@ import { withTimeout } from './with-timeout';
 export const MAX_WIDTH = 1920;
 export const JPEG_QUALITY = 0.85;
 export const BUCKET = 'issue-photos';
-export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB server-side limit
 const SMALL_FILE_THRESHOLD = 500 * 1024; // 500KB — skip recompression below this
 
 /**

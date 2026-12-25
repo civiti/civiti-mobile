@@ -71,7 +71,8 @@ function DetailHeader({
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
+    // Only the buttons take touches: the photos behind are tapped and swiped too.
+    <View pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top + Spacing.sm }]}>
       <Pressable
         onPress={onBack}
         style={styles.headerButton}
@@ -81,7 +82,7 @@ function DetailHeader({
       >
         <IconSymbol name="chevron.left" size={24} color="#FFFFFF" />
       </Pressable>
-      <View style={styles.headerRight}>
+      <View pointerEvents="box-none" style={styles.headerRight}>
         <Pressable
           onPress={onReport}
           style={styles.headerButton}
@@ -469,7 +470,7 @@ export default function IssueDetailScreen() {
   const textColor = useThemeColor({}, 'text');
 
   const { requireAuth, user } = useAuth();
-  const { data: issue, isLoading, isError, error, refetch } = useIssueDetail(id);
+  const { data: issue, isLoading, error, refetch } = useIssueDetail(id);
   const { mutate: trackEmailSent } = useEmailTracking(id);
   const { mutate: updateCommentFn, isPending: isEditSaving } = useUpdateComment(id);
   const { mutate: reportIssueFn, isPending: isReportingIssue } = useReportIssue();
@@ -611,7 +612,11 @@ export default function IssueDetailScreen() {
             onPress: () => {
               setBlockingId(comment.user.id);
               blockUserFn(comment.user.id, {
-                onSuccess: () => Alert.alert(Localization.blockedUsers.blockSuccess),
+                onSuccess: () => {
+                  Alert.alert(Localization.blockedUsers.blockSuccess);
+                  // The server no longer shows this report to someone who blocked its author.
+                  if (comment.user.id === issue?.user.id) router.back();
+                },
                 onSettled: () => setBlockingId(null),
               });
             },
@@ -619,7 +624,7 @@ export default function IssueDetailScreen() {
         ],
       );
     },
-    [blockUserFn, blockingId],
+    [blockUserFn, blockingId, issue?.user.id, router],
   );
 
   // Email flow state
@@ -705,7 +710,8 @@ export default function IssueDetailScreen() {
     );
   }
 
-  if (isError || !issue) {
+  // A failed refresh keeps the report on screen.
+  if (!issue) {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
         <View style={{ paddingTop: insets.top + Spacing.sm }}>

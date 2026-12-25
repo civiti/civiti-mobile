@@ -4,7 +4,6 @@ import {
   compressImage,
   deleteFromStorage,
   deleteTemporaryFile,
-  MAX_FILE_SIZE,
   uploadToStorage,
 } from '@/utils/photo-upload';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
@@ -60,10 +59,6 @@ export function useEditPhotoUpload(
         for (const asset of assets) {
           let compressed: string | undefined;
           try {
-            if (asset.fileSize && asset.fileSize > MAX_FILE_SIZE) {
-              throw new Error('File exceeds 10MB limit');
-            }
-
             compressed = await compressImage(asset.uri, asset.width, asset.fileSize ?? undefined);
             const publicUrl = await uploadToStorage(compressed, user.id);
             if (isMounted.current) {

@@ -77,7 +77,9 @@ export default function RegisterProfileScreen() {
 
       try {
         await createUserProfile(payload);
-        router.replace(next === 'new-issue' ? '/new-issue' : '/');
+        if (next === 'new-issue') router.replace('/new-issue');
+        // Replacing would leave a second copy of the tabs to swipe back to.
+        else router.dismissTo('/');
       } catch (err) {
         console.warn('[register] Profile creation failed:', err);
         setError(getErrorMessage(err, Localization.register.errors.profileFailed));

@@ -198,7 +198,7 @@ civitimobile://my-issues           → Tab 3
 civitimobile://profile             → Tab 4
 civitimobile://leaderboard         → Leaderboard
 civitimobile://auth/callback       → Supabase OAuth
-civitimobile://auth/reset-password → Reset password
+civitimobile://auth/callback?code=… → Reset password (iOS; app/+native-intent.tsx)
 ```
 
 ## Environment

@@ -9,6 +9,7 @@ type SheetProps = {
   onAnimate: (from: number, to: number) => void;
   onClose: () => void;
   containerStyle: object;
+  accessible: boolean;
   children: ReactNode;
   contentContainerStyle: object;
 };
@@ -74,4 +75,14 @@ it('is invisible from the end of closing until it starts to open', async () => {
   expect(opacity()).toBeUndefined();
   await act(() => mockSheet.props.onClose());
   expect(opacity()).toBe(0);
+});
+
+it('says when it has closed, and lets VoiceOver reach what is inside', async () => {
+  const onClose = jest.fn();
+  await render(<ThemedBottomSheet onClose={onClose}>{null}</ThemedBottomSheet>);
+  expect(mockSheet.props.accessible).toBe(false);
+  await act(() => mockSheet.props.onAnimate(-1, 0));
+  expect(onClose).not.toHaveBeenCalled();
+  await act(() => mockSheet.props.onClose());
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

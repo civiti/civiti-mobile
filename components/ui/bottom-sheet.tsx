@@ -8,6 +8,7 @@ import type { PropsWithChildren } from 'react';
 import { Keyboard, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 
@@ -18,12 +19,14 @@ type ThemedBottomSheetProps = PropsWithChildren<{
   snapPoints?: (string | number)[];
   contentStyle?: StyleProp<ViewStyle>;
   onChange?: (index: number) => void;
+  /** Called each time the sheet has closed, even if it was closed before it had fully opened. */
+  onClose?: () => void;
   enablePanDownToClose?: boolean;
   backdropPressBehavior?: 'close' | 'none' | 'collapse';
 }>;
 
 export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheetProps>(
-  function ThemedBottomSheet({ snapPoints, contentStyle, onChange, enablePanDownToClose = true, backdropPressBehavior = 'close', children }, ref) {
+  function ThemedBottomSheet({ snapPoints, contentStyle, onChange, onClose, enablePanDownToClose = true, backdropPressBehavior = 'close', children }, ref) {
     const surfaceColor = useThemeColor({}, 'surface');
     const borderColor = useThemeColor({}, 'border');
     const { bottom } = useSafeAreaInsets();
@@ -37,11 +40,23 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
       Keyboard.dismiss();
       setIsVisible(true);
     }, []);
-    const hide = useCallback(() => setIsVisible(false), []);
+    const handleClose = useCallback(() => {
+      setIsVisible(false);
+      onClose?.();
+    }, [onClose]);
 
     const renderBackdrop = useCallback(
       (props: BottomSheetBackdropProps) => (
-        <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.5} pressBehavior={backdropPressBehavior} />
+        <BottomSheetBackdrop
+          {...props}
+          disappearsOnIndex={-1}
+          appearsOnIndex={0}
+          opacity={0.5}
+          pressBehavior={backdropPressBehavior}
+          accessible={backdropPressBehavior !== 'none'}
+          accessibilityLabel={Localization.actions.close}
+          accessibilityHint=""
+        />
       ),
       [backdropPressBehavior],
     );
@@ -50,11 +65,13 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
       <GorhomBottomSheet
         ref={ref}
         index={-1}
+        // The library makes the whole sheet one element, which hides its buttons from VoiceOver.
+        accessible={false}
         snapPoints={snapPoints}
         enablePanDownToClose={enablePanDownToClose}
         onChange={onChange}
         onAnimate={showWhenOpening}
-        onClose={hide}
+        onClose={handleClose}
         containerStyle={!isVisible && styles.closed}
         backdropComponent={renderBackdrop}
         backgroundStyle={[styles.background, { backgroundColor: surfaceColor }]}
