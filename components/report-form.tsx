@@ -212,6 +212,10 @@ export function ReportForm({
                 />
               ) : null}
             </View>
+
+            <ThemedText type="caption" style={{ color: colors.textSecondary }}>
+              {text.publicNote}
+            </ThemedText>
           </View>
         </ScrollView>
 

@@ -29,7 +29,7 @@ components/
   stat-card.tsx | badge-card.tsx | achievement-card.tsx | leaderboard-entry.tsx
   empty-state.tsx | error-state.tsx | loading-skeleton.tsx
   email-prompt.tsx | filter-sheet.tsx
-  report-form.tsx | issue-fields.tsx | enhance-text.tsx | place-picker.tsx | authority-picker.tsx | authority-sheet.tsx
+  privacy-policy-link.tsx | report-form.tsx | issue-fields.tsx | enhance-text.tsx | place-picker.tsx | authority-picker.tsx | authority-sheet.tsx
                               # Shared by new-issue/ and issues/[id]/edit/
   new-issue/                  # Used only by the new report: camera, photo strip, map, autofill notes
 
@@ -206,7 +206,7 @@ civitimobile://auth/reset-password → Reset password
 ```
 EXPO_PUBLIC_API_URL=https://civiti-server-production.up.railway.app/api
 EXPO_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJ...
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
 `.env.local` (gitignored). Defaults in `constants/api.ts`.

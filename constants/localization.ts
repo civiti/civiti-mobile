@@ -180,6 +180,8 @@ export const Localization = {
   // Comments
   comments: {
     title: 'Comentarii',
+    publicNote:
+      'Comentariul apare public, cu numele tău. Textul este verificat automat de OpenAI, o companie din SUA.',
     deleted: '[Comentariu șters]',
     hidden: '[Comentariu ascuns]',
     showReplies: (count: number) => {
@@ -476,6 +478,8 @@ export const Localization = {
     changeAuthorities: 'Schimbă autoritățile',
     noAuthorities: 'Nicio autoritate aleasă',
     authoritiesFailed: 'Nu am putut încărca autoritățile.',
+    publicNote:
+      'După aprobare, sesizarea apare public, cu numele tău, fotografiile și locul exact. Textele sunt verificate automat de OpenAI, o companie din SUA.',
     moreDetails: 'Mai multe detalii',
     urgencyLabel: 'Urgență',
     desiredOutcomeLabel: 'Ce ar trebui făcut',
@@ -633,7 +637,8 @@ export const Localization = {
   // Settings screen
   settings: {
     title: 'Setări',
-    notificationsSection: 'Notificări',
+    // The switches below stop emails only. The phone's settings stop notifications.
+    notificationsSection: 'Emailuri de la Civiti',
     issueUpdates: 'Actualizări probleme',
     communityNews: 'Știri comunitate',
     monthlyDigest: 'Rezumat lunar',
@@ -662,7 +667,7 @@ export const Localization = {
   aiConsent: {
     title: 'Folosești ajutorul AI?',
     message:
-      'Trimitem până la 4 dintre fotografiile tale către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
+      'La fiecare sesizare trimitem automat până la 4 fotografii către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },
