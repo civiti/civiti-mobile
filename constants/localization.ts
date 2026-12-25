@@ -646,6 +646,8 @@ export const Localization = {
     privacyPolicy: 'Politica de confidențialitate',
     termsOfService: 'Termeni și condiții',
     communityGuidelines: 'Reguli comunitate',
+    contact: 'Contact',
+    contactFailed: (email: string) => `Nu am putut deschide aplicația de email. Scrie-ne la ${email}.`,
     dangerSection: 'Zona periculoasă',
     deleteAccount: 'Șterge contul',
     deleteConfirmTitle: 'Șterge contul',
