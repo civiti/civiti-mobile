@@ -67,6 +67,10 @@ export default function EditProfileScreen() {
     }
   }
 
+  // The app offers only București, but the website lets people choose any place.
+  const county = data?.county || Localization.register.defaultCounty;
+  const city = data?.city || Localization.register.defaultCity;
+
   const { mutate: save, isPending } = useMutation({
     mutationFn: updateUserProfile,
     onSuccess: () => {
@@ -92,12 +96,12 @@ export default function EditProfileScreen() {
     setValidationError(null);
     save({
       displayName: trimmed,
-      county: Localization.register.defaultCounty,
-      city: Localization.register.defaultCity,
+      county,
+      city,
       district,
       residenceType: residenceType ?? undefined,
     });
-  }, [isPending, displayName, district, residenceType, save]);
+  }, [isPending, displayName, county, city, district, residenceType, save]);
 
   const handleBack = useCallback(() => {
     router.back();
@@ -146,12 +150,12 @@ export default function EditProfileScreen() {
           <View style={styles.section}>
             <TextInput
               label={Localization.editProfile.countyLabel}
-              value={Localization.register.defaultCounty}
+              value={county}
               editable={false}
             />
             <TextInput
               label={Localization.editProfile.cityLabel}
-              value={Localization.register.defaultCity}
+              value={city}
               editable={false}
             />
             <Dropdown
