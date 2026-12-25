@@ -11,10 +11,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { LegalLink } from '@/components/legal-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/text-input';
+import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
 import { EMAIL_REGEX } from '@/constants/validation';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
@@ -144,6 +145,8 @@ export default function LoginScreen() {
               disabled={anyLoading}
             />
           )}
+          {/* These two also create an account, without the sign-up screen and its terms. */}
+          <LegalLink title={Localization.auth.termsNotice} url={TERMS_OF_SERVICE_URL} />
         </View>
 
         {/* Divider */}
@@ -231,7 +234,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
-        <PrivacyPolicyLink />
+        <LegalLink title={Localization.settings.privacyPolicy} url={PRIVACY_POLICY_URL} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

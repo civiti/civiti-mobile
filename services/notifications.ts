@@ -13,6 +13,12 @@ import { apiClient } from './api-client';
 
 let androidChannelReady = false;
 
+/** Only looks, never asks. */
+export async function hasNotificationPermission(): Promise<boolean> {
+  const { status } = await Notifications.getPermissionsAsync();
+  return status === 'granted';
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS === 'android' && !androidChannelReady) {
     await Notifications.setNotificationChannelAsync('default', {
@@ -25,8 +31,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
     androidChannelReady = true;
   }
 
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  if (existing === 'granted') return true;
+  if (await hasNotificationPermission()) return true;
 
   const { status } = await Notifications.requestPermissionsAsync();
   return status === 'granted';

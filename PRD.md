@@ -165,7 +165,7 @@ Scrollable single view:
 - Display name (text input)
 - County: disabled, shows "București"
 - City: disabled, shows "București"
-- District: dropdown (Sector 1, Sector 2, ... Sector 6)
+- District: list of options (Sector 1, Sector 2, ... Sector 6)
 - Residence type: radio — Apartament | Casă | Business
 
 **Notification preferences** (toggles, all default ON):
@@ -205,7 +205,7 @@ Scrollable single view:
 **Step 2 — Profile** (after account created):
 - County: disabled "București"
 - City: disabled "București"
-- District: dropdown (Sector 1-6)
+- District: list of options (Sector 1-6)
 - Residence type: radio — Apartament | Casă | Business
 - Notification toggles (all ON by default)
 - "Finalizează" submit → `POST /api/user/profile` with `CreateUserProfileRequest`

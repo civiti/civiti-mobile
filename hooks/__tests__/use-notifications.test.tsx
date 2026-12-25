@@ -10,6 +10,7 @@ import { useNotifications } from '@/hooks/use-notifications';
 import {
   getAndStorePushToken,
   getStoredPushToken,
+  hasNotificationPermission,
   isTokenRegistered,
   registerPushTokenWithBackend,
   requestNotificationPermission,
@@ -28,6 +29,7 @@ jest.mock('@/services/notifications', () => ({
   deregisterPushToken: jest.fn(),
   getAndStorePushToken: jest.fn(async () => 'token'),
   getStoredPushToken: jest.fn(async () => null),
+  hasNotificationPermission: jest.fn(async () => false),
   isTokenRegistered: jest.fn(async () => true),
   registerPushTokenWithBackend: jest.fn(async () => undefined),
   requestNotificationPermission: jest.fn(async () => true),
@@ -127,6 +129,33 @@ describe('the question about notifications', () => {
     expect(getAndStorePushToken).toHaveBeenCalledTimes(1);
     expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
     expect(await wasAsked()).toBe('true');
+  });
+
+  it('registers later when the phone refused and its settings allow it by then', async () => {
+    jest.mocked(requestNotificationPermission).mockResolvedValueOnce(false);
+    const { unmount } = await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    await answer(text.permissionAllow);
+    await unmount();
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+
+    const startAgain = async () => {
+      mockAuth.session = null;
+      const app2 = await renderRouter(app, { initialUrl: '/' });
+      await signIn();
+      await pass(2000);
+      await app2.unmount();
+    };
+    await startAgain();
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+
+    jest.mocked(hasNotificationPermission).mockResolvedValueOnce(true);
+    await startAgain();
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+    // Nobody is asked twice.
+    expect(questions()).toHaveLength(1);
+    expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
   });
 
   it('is not needed on a phone that is already registered', async () => {

@@ -153,30 +153,33 @@ async function performNativeAppleSignIn() {
     return { data: null, error: new Error('No identity token returned from Apple') };
   }
 
-  const { error, data: { user, session } } = await supabase.auth.signInWithIdToken({
-    provider: 'apple',
-    token: credential.identityToken,
-  });
-
-  if (!error && user && credential.fullName) {
-    const nameParts: string[] = [];
-    if (credential.fullName.givenName) nameParts.push(credential.fullName.givenName);
-    if (credential.fullName.familyName) nameParts.push(credential.fullName.familyName);
-    if (nameParts.length > 0) {
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: {
-          full_name: nameParts.join(' '),
-          given_name: credential.fullName.givenName,
-          family_name: credential.fullName.familyName,
-        },
-      });
-      if (updateError) {
-        console.warn('[auth] Failed to save Apple user name:', updateError.message);
-      }
-    }
+  const appleToken = { provider: 'apple', token: credential.identityToken } as const;
+  const { givenName, familyName } = credential.fullName ?? {};
+  const fullName = [givenName, familyName].filter(Boolean).join(' ');
+  if (!fullName) {
+    const { data, error } = await supabase.auth.signInWithIdToken(appleToken);
+    return { data: data.session, error };
   }
 
-  return { data: session ?? null, error };
+  // Apple gives the name only the first time. The server takes the public name of a new account
+  // from the first token it sees, so the app gets its session only when the name is in it.
+  const { auth } = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: 'apple-sign-in' },
+  });
+  const { data: first, error } = await auth.signInWithIdToken(appleToken);
+  if (error) return { data: null, error };
+
+  const { error: updateError } = await auth.updateUser({
+    data: { full_name: fullName, given_name: givenName, family_name: familyName },
+  });
+  if (updateError) {
+    console.warn('[auth] Failed to save Apple user name:', updateError.message);
+  }
+  const { data: renewed } = await auth.refreshSession();
+  const { data, error: sessionError } = await supabase.auth.setSession(
+    renewed.session ?? first.session,
+  );
+  return { data: data.session, error: sessionError };
 }
 
 /**

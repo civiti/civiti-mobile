@@ -19,6 +19,7 @@ import {
   deregisterPushToken,
   getAndStorePushToken,
   getStoredPushToken,
+  hasNotificationPermission,
   isTokenRegistered,
   registerPushTokenWithBackend,
   requestNotificationPermission,
@@ -101,6 +102,9 @@ export function useNotificationBadge(): NotificationBadgeValue {
 }
 
 // ── When to ask ──
+
+/** Kept instead of 'true' when the user agreed in the app but refused in the phone's own question. */
+const REFUSED_IN_SYSTEM = 'refused';
 
 /** Long enough to see that the report was sent, before the question covers it. */
 const AFTER_REPORT_MS = 1000;
@@ -203,6 +207,17 @@ export function useNotifications(): NotificationBadgeValue {
         },
       );
       if (asked === 'true' || cancelled) return;
+      if (asked === REFUSED_IN_SYSTEM) {
+        // The phone asks only once, but its settings may allow notifications by now.
+        try {
+          if (!(await hasNotificationPermission()) || cancelled) return;
+          const token = await getAndStorePushToken();
+          if (token) await registerPushTokenWithBackend(token);
+        } catch (err) {
+          console.warn('[notifications] Registration after a change in settings failed:', err);
+        }
+        return;
+      }
 
       // Wait for auth modal dismissal animation to settle
       await new Promise<void>((resolve) => {
@@ -250,7 +265,7 @@ export function useNotifications(): NotificationBadgeValue {
                   );
                   void AsyncStorage.setItem(
                     PUSH_PERMISSION_ASKED_KEY,
-                    'true',
+                    REFUSED_IN_SYSTEM,
                   ).catch((err: unknown) => {
                     console.warn('[notifications] Failed to persist permission-asked flag:', err);
                   });

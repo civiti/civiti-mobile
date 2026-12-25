@@ -14,6 +14,7 @@ import { FiraSans_400Regular } from '@expo-google-fonts/fira-sans/400Regular';
 import { FiraSans_600SemiBold } from '@expo-google-fonts/fira-sans/600SemiBold';
 import { FiraSans_700Bold } from '@expo-google-fonts/fira-sans/700Bold';
 import { FiraSans_800ExtraBold } from '@expo-google-fonts/fira-sans/800ExtraBold';
+import { WindowControlsInset } from '@/components/window-controls-inset';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import {
   NotificationBadgeContext,
@@ -109,7 +110,7 @@ function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <NotificationBadgeContext.Provider value={notificationBadge}>
-      {children}
+      <WindowControlsInset>{children}</WindowControlsInset>
     </NotificationBadgeContext.Provider>
   );
 }

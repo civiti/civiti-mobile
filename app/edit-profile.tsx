@@ -16,7 +16,6 @@ import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Dropdown } from '@/components/ui/dropdown';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { TextInput } from '@/components/ui/text-input';
@@ -46,6 +45,7 @@ export default function EditProfileScreen() {
   const { data, isLoading, isError, refetch } = useProfile();
 
   const textColor = useThemeColor({}, 'text');
+  const textSecondary = useThemeColor({}, 'textSecondary');
   const backgroundColor = useThemeColor({}, 'background');
   const errorColor = useThemeColor({}, 'error');
   const errorMutedBg = useThemeColor({}, 'errorMuted');
@@ -144,6 +144,9 @@ export default function EditProfileScreen() {
               value={displayName}
               onChangeText={setDisplayName}
             />
+            <ThemedText type="caption" style={{ color: textSecondary }}>
+              {Localization.editProfile.displayNameNote}
+            </ThemedText>
           </View>
 
           {/* Location (read-only county/city) */}
@@ -158,9 +161,8 @@ export default function EditProfileScreen() {
               value={city}
               editable={false}
             />
-            <Dropdown
-              label={Localization.editProfile.districtLabel}
-              placeholder={Localization.editProfile.districtPlaceholder}
+            <ThemedText type="label">{Localization.editProfile.districtLabel}</ThemedText>
+            <RadioGroup
               options={DISTRICT_OPTIONS}
               selectedValue={district}
               onValueChange={setDistrict}

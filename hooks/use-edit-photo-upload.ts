@@ -121,12 +121,6 @@ export function useEditPhotoUpload(
     try {
       if (remainingSlots <= 0) return;
 
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setError(Localization.myIssues.permissionDenied);
-        return;
-      }
-
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 1,

@@ -16,7 +16,6 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 jest.mock('@/hooks/use-profile', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/components/loading-skeleton', () => ({ LoadingSkeleton: () => null }));
-jest.mock('@/components/ui/dropdown', () => ({ Dropdown: () => null }));
 jest.mock('@/services/user', () => ({ updateUserProfile: jest.fn() }));
 
 const { defaultCounty, defaultCity } = Localization.register;

@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Dropdown } from '@/components/ui/dropdown';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { TextInput } from '@/components/ui/text-input';
 import { Toggle } from '@/components/ui/toggle';
@@ -134,9 +133,8 @@ export default function RegisterProfileScreen() {
             value={Localization.register.defaultCity}
             editable={false}
           />
-          <Dropdown
-            label={Localization.register.districtLabel}
-            placeholder={Localization.register.districtPlaceholder}
+          <ThemedText type="label">{Localization.register.districtLabel}</ThemedText>
+          <RadioGroup
             options={DISTRICT_OPTIONS}
             selectedValue={district}
             onValueChange={setDistrict}

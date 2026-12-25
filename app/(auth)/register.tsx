@@ -14,7 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { LegalLink } from '@/components/legal-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/bottom-sheet';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TextInput } from '@/components/ui/text-input';
-import { TERMS_OF_SERVICE_URL } from '@/constants/api';
+import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
 import { EMAIL_REGEX, MIN_PASSWORD_LENGTH } from '@/constants/validation';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
@@ -134,10 +134,6 @@ export default function RegisterScreen() {
   const handleOAuth = useCallback(
     async (provider: 'google' | 'apple') => {
       setError(null);
-      if (!displayName.trim()) {
-        setError(Localization.register.errors.displayNameRequired);
-        return;
-      }
       setOauthLoading(provider);
       try {
         const { data, error: authError } = await performOAuthSignIn(provider);
@@ -146,7 +142,9 @@ export default function RegisterScreen() {
           setError(Localization.auth.errors.oauthFailed);
         } else if (data) {
           // OAuth succeeded — show terms confirmation before proceeding
-          pendingOAuthNameRef.current = displayName.trim();
+          const accountName: unknown = data.user.user_metadata.full_name;
+          pendingOAuthNameRef.current =
+            displayName.trim() || (typeof accountName === 'string' ? accountName.trim() : '');
           termsSheetRef.current?.expand();
         }
         // data=null + error=null means user cancelled — do nothing
@@ -313,7 +311,7 @@ export default function RegisterScreen() {
                 </Pressable>
               </View>
 
-              <PrivacyPolicyLink />
+              <LegalLink title={Localization.settings.privacyPolicy} url={PRIVACY_POLICY_URL} />
 
               {error && (
                 <View

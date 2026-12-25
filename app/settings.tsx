@@ -161,9 +161,12 @@ export default function SettingsScreen() {
     if (isDeleting) return;
     Alert.alert(
       Localization.settings.deleteConfirmTitle,
-      usesApple
-        ? `${Localization.settings.deleteConfirmMessage}\n\n${Localization.settings.deleteConfirmApple}`
-        : Localization.settings.deleteConfirmMessage,
+      [
+        Localization.settings.deleteConfirmMessage(CONTACT_EMAIL),
+        usesApple && Localization.settings.deleteConfirmApple,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
       [
         { text: Localization.actions.cancel, style: 'cancel' },
         {

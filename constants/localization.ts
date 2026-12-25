@@ -162,7 +162,7 @@ export const Localization = {
     description: 'Descriere',
     desiredOutcome: 'Rezultat dorit',
     communityImpact: 'Impact asupra comunității',
-    authorities: 'Autorități contactate',
+    authorities: 'Autorități responsabile',
     location: 'Locație',
     submittedBy: 'Trimisă de',
     emailsSent: 'Emailuri trimise',
@@ -252,7 +252,8 @@ export const Localization = {
     instructionsNote:
       'Conform O.G. 27/2002, petiția trebuie să conțină numele și adresa ta pentru a fi luată în considerare.',
     instructionsContinue: 'Am înțeles, deschide emailul',
-    // Petition template (O.G. 27/2002), the same text as on the website
+    // Petition template (O.G. 27/2002), the same as on the website except for the photos:
+    // the website asks people to attach them, the app only gives the link.
     petition: {
       subjectTemplate: (title: string) =>
         `Petiție - [NUMELE TĂU COMPLET] - ${title}`,
@@ -265,8 +266,10 @@ export const Localization = {
       authorityFallback: 'Autoritate',
       defaultDesiredOutcome:
         'Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.',
-      photosAttachment: (count: number) =>
-        `La prezenta petiție anexez ${count} ${count === 1 ? 'fotografie care documentează' : 'fotografii care documentează'} problema semnalată.`,
+      photosNote: (count: number) =>
+        count === 1
+          ? 'Fotografia care documentează problema poate fi văzută la adresa de mai jos.'
+          : `Cele ${count} fotografii care documentează problema pot fi văzute la adresa de mai jos.`,
       linkPrefix: 'Documentație completă:',
       legalParagraph:
         'Conform O.G. 27/2002, vă rog să îmi comunicați numărul de înregistrare al petiției și răspunsul în termenul legal de 30 de zile.',
@@ -286,6 +289,7 @@ export const Localization = {
     header: 'Conectează-te pentru a continua',
     googleSignIn: 'Continuă cu Google',
     appleSignIn: 'Continuă cu Apple',
+    termsNotice: 'Dacă te conectezi cu Google sau Apple, accepți termenii și condițiile.',
     emailLabel: 'Email',
     passwordLabel: 'Parolă',
     submitButton: 'Autentificare',
@@ -322,12 +326,11 @@ export const Localization = {
     countyLabel: 'Județ',
     cityLabel: 'Oraș',
     districtLabel: 'Sector',
-    districtPlaceholder: 'Alege sectorul',
     residenceLabel: 'Tip locuință',
     residenceApartment: 'Apartament',
     residenceHouse: 'Casă',
     residenceBusiness: 'Business',
-    notificationsHeader: 'Notificări',
+    notificationsHeader: 'Emailuri de la Civiti',
     notifyIssueUpdates: 'Actualizări probleme',
     notifyCommunityNews: 'Știri comunitate',
     notifyMonthlyDigest: 'Rezumat lunar',
@@ -393,6 +396,7 @@ export const Localization = {
     photoCount: (count: number, max: number) => `${count} din ${max} fotografii`,
     photoLimit: (max: number) => `Poți adăuga cel mult ${max} fotografii.`,
     photoFailed: 'Fotografia nu a putut fi salvată. Încearcă din nou.',
+    cameraWindowed: 'Camera merge doar pe tot ecranul. Mărește fereastra sau alege din galerie.',
     cameraDenied:
       'Civiti nu are acces la cameră. Îl poți permite din Setări sau poți alege fotografii din galerie.',
     cameraFailed: 'Camera nu a pornit. Poți alege fotografii din galerie.',
@@ -479,7 +483,7 @@ export const Localization = {
     noAuthorities: 'Nicio autoritate aleasă',
     authoritiesFailed: 'Nu am putut încărca autoritățile.',
     publicNote:
-      'După aprobare, sesizarea apare public, cu numele tău, fotografiile și locul exact. Textele sunt verificate automat de OpenAI, o companie din SUA.',
+      'După aprobare, sesizarea apare public, cu numele tău, fotografiile și locul exact. Administratorul o poate citi și cu asistentul AI Claude, de la Anthropic, care primește numele tău, fotografiile și locul. Textele sunt verificate automat de OpenAI, o companie din SUA.',
     moreDetails: 'Mai multe detalii',
     urgencyLabel: 'Urgență',
     desiredOutcomeLabel: 'Ce ar trebui făcut',
@@ -622,10 +626,11 @@ export const Localization = {
   editProfile: {
     title: 'Editează profilul',
     displayNameLabel: 'Nume afișat',
+    displayNameNote:
+      'Numele apare public și este verificat automat de OpenAI, o companie din SUA.',
     countyLabel: 'Județ',
     cityLabel: 'Oraș',
     districtLabel: 'Sector',
-    districtPlaceholder: 'Alege sectorul',
     residenceLabel: 'Tip locuință',
     saveButton: 'Salvează modificările',
     saving: 'Se salvează...',
@@ -656,8 +661,9 @@ export const Localization = {
     dangerSection: 'Zona periculoasă',
     deleteAccount: 'Șterge contul',
     deleteConfirmTitle: 'Șterge contul',
-    deleteConfirmMessage: 'Contul și datele tale personale vor fi șterse definitiv. Problemele, fotografiile și comentariile publicate rămân vizibile, fără numele tău.',
-    deleteConfirmApple: 'Apple îți va cere să confirmi, ca să oprim și accesul aplicației la contul tău Apple.',
+    deleteConfirmMessage: (email: string) =>
+      `Contul și datele tale personale vor fi șterse definitiv. Problemele, fotografiile și comentariile tale rămân, fără numele tău. O problemă aflată în verificare poate fi publicată și după aceea. Dacă vrei să le ștergem și pe ele, scrie-ne înainte la ${email}.`,
+    deleteConfirmApple: 'Apple îți va cere să confirmi. Dacă după aceea Civiti mai apare în setările contului tău Apple, scoate-i accesul de acolo.',
     deleteConfirmYes: 'Da, șterge contul',
     deleteFailed: 'Ștergerea contului a eșuat. Încearcă din nou.',
     toggleFailed: 'Actualizarea setării a eșuat.',
@@ -667,7 +673,7 @@ export const Localization = {
   aiConsent: {
     title: 'Folosești ajutorul AI?',
     message:
-      'La fiecare sesizare trimitem automat până la 4 fotografii către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
+      'La fiecare sesizare trimitem automat până la 4 fotografii către Anthropic (serviciul Claude), o companie din SUA, care propune textele, categoria și urgența și ne spune dacă se văd fețe sau numere de înmatriculare. Când ceri să îmbunătățim textul, trimitem tot acolo textul și categoria sesizării și primim o formulare mai clară. Pentru acest ajutor nu trimitem numele tău și nici locul ales pe hartă.\n\nPoți scrie totul și tu. Îți poți schimba alegerea în aplicație, la Profil, apoi Setări.',
     accept: 'Folosește AI',
     decline: 'Scriu eu',
   },
@@ -679,7 +685,8 @@ export const Localization = {
     permissionAllow: 'Permite',
     permissionDeny: 'Nu acum',
     permissionDeniedTitle: 'Notificări dezactivate',
-    permissionDeniedMessage: 'Poți activa notificările oricând din Setări.',
+    permissionDeniedMessage:
+      'Dacă te răzgândești, permite notificările în setările telefonului, apoi închide și redeschide aplicația.',
     registrationFailedTitle: 'Eroare la notificări',
     registrationFailed: 'Înregistrarea pentru notificări a eșuat.',
   },
@@ -709,7 +716,7 @@ export const Localization = {
     unblock: 'Deblochează',
     blockConfirmTitle: 'Blochează utilizatorul',
     blockConfirmMessage: (name: string) =>
-      `Ești sigur că vrei să blochezi pe ${name}? Nu vei mai vedea comentariile acestui utilizator.`,
+      `Ești sigur că vrei să blochezi pe ${name}? Nu vei mai vedea problemele și comentariile acestui utilizator.`,
     blockConfirmYes: 'Da, blochează',
     blockSuccess: 'Utilizatorul a fost blocat',
     unblockSuccess: 'Utilizatorul a fost deblocat',
