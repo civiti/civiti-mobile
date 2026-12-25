@@ -295,7 +295,7 @@ export default function SettingsScreen() {
             </Pressable>
             <View style={[styles.rowDivider, { backgroundColor: borderColor }]} />
             <Pressable
-              style={styles.linkRow}
+              style={[styles.linkRow, styles.contactRow]}
               onPress={() =>
                 Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() =>
                   Alert.alert(Localization.settings.contactFailed(CONTACT_EMAIL)),
@@ -305,7 +305,9 @@ export default function SettingsScreen() {
               accessibilityRole="link"
             >
               <ThemedText type="body">{Localization.settings.contact}</ThemedText>
-              <ThemedText type="body" style={{ color: textSecondary }}>{CONTACT_EMAIL}</ThemedText>
+              <ThemedText type="body" style={[styles.contactEmail, { color: textSecondary }]}>
+                {CONTACT_EMAIL}
+              </ThemedText>
             </Pressable>
           </View>
         </View>
@@ -398,6 +400,15 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
+  },
+  // With large text the address moves below the label instead of leaving the card.
+  contactRow: {
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    columnGap: Spacing.md,
+  },
+  contactEmail: {
+    flexShrink: 1,
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,
