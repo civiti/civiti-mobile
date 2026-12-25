@@ -5,7 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 import IssueDetailScreen from '@/app/issues/[id]';
 import { Localization } from '@/constants/localization';
 import { apiClient } from '@/services/api-client';
-import { NetworkError } from '@/services/errors';
+import { ApiError, NetworkError } from '@/services/errors';
 
 const mockOpenInstructions = jest.fn();
 const mockBack = jest.fn();
@@ -102,16 +102,26 @@ it.each(['underReview', 'rejected', 'cancelled'])('sends none while the report i
   expect(mockOpenInstructions).not.toHaveBeenCalled();
 });
 
-it('stays on screen when it cannot be loaded again', async () => {
-  await openReport('active');
-  jest.mocked(apiClient).mockRejectedValue(new NetworkError());
-  await act(async () => {
+const refreshWith = (error: Error) =>
+  act(async () => {
+    jest.mocked(apiClient).mockRejectedValue(error);
     await client.refetchQueries({ queryKey: ['issues', 'detail', 'issue-1'] });
     // The screen hears about it a moment later.
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
+
+it('stays on screen when it cannot be loaded again', async () => {
+  await openReport('active');
+  await refreshWith(new NetworkError());
   expect(client.getQueryState(['issues', 'detail', 'issue-1'])?.status).toBe('error');
   expect(screen.getByText('O groapă mare.')).toBeTruthy();
+});
+
+it('goes away, with its petition, when the server no longer shows it', async () => {
+  await openReport('active');
+  await refreshWith(new ApiError(404, ''));
+  expect(screen.getByText(Localization.errors.notFound)).toBeTruthy();
+  expect(screen.queryByText(Localization.authority.sendEmail)).toBeNull();
 });
 
 it.each<[string, string, number]>([

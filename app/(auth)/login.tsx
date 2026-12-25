@@ -22,7 +22,7 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signInWithEmail } from '@/services/auth';
-import { getSignInErrorMessage } from '@/utils/error-message';
+import { getAuthErrorMessage } from '@/utils/error-message';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -80,7 +80,7 @@ export default function LoginScreen() {
       const { error: authError } = await signInWithEmail(trimmedEmail, password);
       if (authError) {
         console.warn('[auth] Email sign-in error:', authError.message);
-        setError(getSignInErrorMessage(authError));
+        setError(getAuthErrorMessage(authError));
       } else {
         leave();
       }

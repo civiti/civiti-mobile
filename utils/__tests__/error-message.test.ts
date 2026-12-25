@@ -1,6 +1,6 @@
 import { Localization } from '@/constants/localization';
 import { ApiError, AuthError, NetworkError } from '@/services/errors';
-import { getErrorMessage, getSignInErrorMessage } from '@/utils/error-message';
+import { getErrorMessage, getAuthErrorMessage } from '@/utils/error-message';
 
 const { errors } = Localization;
 
@@ -27,5 +27,5 @@ it.each<[string, { code?: string; status?: number }, string]>([
   ['a server that is down', { status: 503 }, errors.generic],
 ])('explains %s when signing in', (_name, error, expected) => {
   expect(expected).toBeTruthy();
-  expect(getSignInErrorMessage(error)).toBe(expected);
+  expect(getAuthErrorMessage(error)).toBe(expected);
 });

@@ -141,8 +141,8 @@ export default function SettingsScreen() {
         .then(({ error }) => {
           if (error) {
             console.warn('[settings] Sign out after delete failed:', error);
+            queryClient.clear();
           }
-          queryClient.clear();
           router.dismissTo('/');
         })
         .catch((err) => {

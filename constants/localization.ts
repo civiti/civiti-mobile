@@ -113,6 +113,7 @@ export const Localization = {
     retry: 'Reîncearcă',
     cancel: 'Anulează',
     close: 'Închide',
+    closeSheetHint: 'Revii la ecranul de dinainte',
     delete: 'Șterge',
     edit: 'Editează',
     back: 'Înapoi',
@@ -310,6 +311,8 @@ export const Localization = {
     forgotPasswordDescription:
       'Introdu adresa de email și îți vom trimite un link de resetare.',
     forgotPasswordSubmit: 'Trimite linkul',
+    forgotPasswordAlreadySent:
+      'Am trimis deja un link la această adresă. Caută-l în email sau încearcă din nou peste un minut.',
     forgotPasswordSuccess:
       'Verifică-ți emailul! Am trimis un link de resetare a parolei. Deschide-l pe acest telefon.',
   },

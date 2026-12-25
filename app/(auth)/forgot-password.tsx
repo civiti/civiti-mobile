@@ -18,6 +18,11 @@ import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { resetPassword } from '@/services/auth';
+import { getAuthErrorMessage } from '@/utils/error-message';
+
+// Supabase refuses a second email within a minute, and just asking for it makes the first link useless.
+const RESEND_AFTER_MS = 60_000;
+let lastSent: { email: string; at: number } | null = null;
 
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -43,13 +48,19 @@ export default function ForgotPasswordScreen() {
       return;
     }
 
+    if (lastSent?.email === trimmedEmail && Date.now() - lastSent.at < RESEND_AFTER_MS) {
+      setError(Localization.auth.forgotPasswordAlreadySent);
+      return;
+    }
+
     setIsLoading(true);
     try {
       const { error: resetError } = await resetPassword(trimmedEmail);
       if (resetError) {
         console.warn('[auth] Password reset error:', resetError.message);
-        setError(Localization.errors.generic);
+        setError(getAuthErrorMessage(resetError));
       } else {
+        lastSent = { email: trimmedEmail, at: Date.now() };
         setIsSuccess(true);
       }
     } catch (err) {

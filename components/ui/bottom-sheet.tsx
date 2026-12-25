@@ -34,12 +34,17 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
     // The library puts a closed sheet just below the window once, when it mounts. In a window
     // that became taller, like a turned iPad, it would show, so a closed sheet is invisible.
     const [isVisible, setIsVisible] = useState(false);
-    const showWhenOpening = useCallback((_from: number, to: number) => {
-      if (to < 0) return;
+    const showIfOpen = useCallback((index: number) => {
+      if (index < 0) return;
       // No sheet has a text field, so a keyboard still open from the screen would only cover it.
       Keyboard.dismiss();
       setIsVisible(true);
     }, []);
+    // With Reduce Motion a sheet opens in one step, which onAnimate doesn't report.
+    const handleChange = useCallback((index: number) => {
+      showIfOpen(index);
+      onChange?.(index);
+    }, [showIfOpen, onChange]);
     const handleClose = useCallback(() => {
       setIsVisible(false);
       onClose?.();
@@ -55,7 +60,7 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
           pressBehavior={backdropPressBehavior}
           accessible={backdropPressBehavior !== 'none'}
           accessibilityLabel={Localization.actions.close}
-          accessibilityHint=""
+          accessibilityHint={Localization.actions.closeSheetHint}
         />
       ),
       [backdropPressBehavior],
@@ -69,8 +74,8 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
         accessible={false}
         snapPoints={snapPoints}
         enablePanDownToClose={enablePanDownToClose}
-        onChange={onChange}
-        onAnimate={showWhenOpening}
+        onChange={handleChange}
+        onAnimate={(_from, to) => showIfOpen(to)}
         onClose={handleClose}
         containerStyle={!isVisible && styles.closed}
         backdropComponent={renderBackdrop}

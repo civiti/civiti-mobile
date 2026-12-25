@@ -9,7 +9,7 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 type AuthContextValue = {
@@ -49,7 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(newSession);
 
       if (event === 'SIGNED_OUT') {
-        queryClient.clear();
+        // The lists on screen stay: they would not notice, and are loaded again below.
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== 'issues' || !query.isActive(),
+        });
       }
     });
 
@@ -61,13 +64,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setTokenGetter(null);
   }, [session]);
 
-  // Votes and blocked users depend on who asks, so what was loaded before the
-  // session is loaded again. Requests still running are cancelled first, because
+  // Votes and blocked users depend on who asks, so what was loaded for someone
+  // else, or before the session, is loaded again. Requests still running are cancelled first, because
   // a first load would otherwise finish without the token and count as fresh.
   // Must stay below the effect that sets the token.
   const userId = session?.user.id;
+  const loadedFor = useRef(userId);
   useEffect(() => {
-    if (!userId) return;
+    if (loadedFor.current === userId) return;
+    loadedFor.current = userId;
     void queryClient
       .cancelQueries({ queryKey: ['issues'] })
       .then(() => queryClient.invalidateQueries({ queryKey: ['issues'] }));

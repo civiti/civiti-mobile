@@ -7,6 +7,7 @@ import { ThemedBottomSheet } from '@/components/ui/bottom-sheet';
 
 type SheetProps = {
   onAnimate: (from: number, to: number) => void;
+  onChange: (index: number) => void;
   onClose: () => void;
   containerStyle: object;
   accessible: boolean;
@@ -85,4 +86,15 @@ it('says when it has closed, and lets VoiceOver reach what is inside', async () 
   expect(onClose).not.toHaveBeenCalled();
   await act(() => mockSheet.props.onClose());
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+// The library reports only this when Reduce Motion is on.
+it('shows itself when it opens without an animation', async () => {
+  const onChange = jest.fn();
+  await render(<ThemedBottomSheet onChange={onChange}>{null}</ThemedBottomSheet>);
+  const getStyle = () => StyleSheet.flatten(screen.getByTestId('sheet', { includeHiddenElements: true }).props.style);
+  expect(getStyle()).toMatchObject({ opacity: 0 });
+  await act(() => mockSheet.props.onChange(0));
+  expect(getStyle()?.opacity).not.toBe(0);
+  expect(onChange).toHaveBeenCalledWith(0);
 });

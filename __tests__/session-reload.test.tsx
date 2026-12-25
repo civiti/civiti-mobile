@@ -1,15 +1,19 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { apiClient } from '@/services/api-client';
 import { getSession } from '@/services/auth';
 import { AuthProvider } from '@/store/auth-context';
 
+const mockAuth = { tell: (_event: string, _session: object | null) => undefined as unknown };
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/services/auth', () => ({
   getSession: jest.fn(),
-  onAuthStateChange: () => ({ data: { subscription: { unsubscribe: jest.fn() } } }),
+  onAuthStateChange: (listener: typeof mockAuth.tell) => {
+    mockAuth.tell = listener;
+    return { data: { subscription: { unsubscribe: jest.fn() } } };
+  },
 }));
 
 const after = <T,>(ms: number, value: T) =>
@@ -52,4 +56,32 @@ it.each([
   );
 
   expect(await screen.findByText('signed in')).toBeTruthy();
+});
+
+it('loads them once more, for nobody, when the session ends', async () => {
+  jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  const session = { access_token: 'token', user: { id: 'u1' } };
+  jest.mocked(getSession).mockResolvedValue({ data: { session }, error: null } as never);
+  const asked: string[] = [];
+  globalThis.fetch = jest.fn(async (_url, init) => {
+    const who = init.headers.Authorization ? 'signed in' : 'anonymous';
+    asked.push(who);
+    return { ok: true, status: 200, text: async () => JSON.stringify(who) };
+  }) as never;
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  await render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Issues />
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('signed in')).toBeTruthy();
+  client.setQueryData(['user', 'profile'], { displayName: 'Ana' });
+
+  asked.length = 0;
+  await act(async () => mockAuth.tell('SIGNED_OUT', null));
+  expect(await screen.findByText('anonymous')).toBeTruthy();
+  expect(asked).toEqual(['anonymous']);
+  expect(client.getQueryData(['user', 'profile'])).toBeUndefined();
 });

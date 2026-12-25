@@ -68,7 +68,6 @@ export default function ProfileScreen() {
                   Alert.alert(Localization.errors.generic);
                   return;
                 }
-                queryClient.clear();
                 router.replace('/');
               })
               .catch((err) => {

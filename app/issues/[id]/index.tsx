@@ -39,6 +39,7 @@ import { useEmailTracking } from '@/hooks/use-email-tracking';
 import { useIssueDetail } from '@/hooks/use-issue-detail';
 import { showReportError, useReportComment, useReportIssue } from '@/hooks/use-report';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { ApiError } from '@/services/errors';
 import { useAuth } from '@/store/auth-context';
 import type { CommentResponse } from '@/types/comments';
 import type { ReportReason } from '@/types/reports';
@@ -710,8 +711,8 @@ export default function IssueDetailScreen() {
     );
   }
 
-  // A failed refresh keeps the report on screen.
-  if (!issue) {
+  // A failed refresh keeps the report on screen, unless the server no longer shows it.
+  if (!issue || (error instanceof ApiError && error.status === 404)) {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
         <View style={{ paddingTop: insets.top + Spacing.sm }}>

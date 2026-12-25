@@ -62,3 +62,12 @@ it.each<[string, string | undefined]>([
   await fireEvent.press(screen.getByText(text.requestNewLink));
   expect(router.replace).toHaveBeenCalledWith('/forgot-password');
 });
+
+it('keeps the form when the used link is opened again', async () => {
+  await openLink('code-1');
+  await fireEvent.changeText(screen.getByLabelText(text.newPasswordLabel), 'parola-noua');
+  mockParams = {};
+  await screen.rerender(<ResetPasswordScreen />);
+  expect(screen.queryByText(text.invalidLink)).toBeNull();
+  expect(screen.getByLabelText(text.newPasswordLabel).props.value).toBe('parola-noua');
+});

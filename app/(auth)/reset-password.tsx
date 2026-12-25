@@ -54,7 +54,8 @@ export default function ResetPasswordScreen() {
       });
   }, [code]);
   const isChecking = !!code && checked?.code !== code;
-  const isLinkValid = !!code && checked?.code === code && checked.isValid;
+  // Opening the used link again brings no code. The session of the first time still works.
+  const isLinkValid = !!checked?.isValid && (!code || checked.code === code);
 
   const handleSubmit = useCallback(async () => {
     setError(null);
