@@ -240,8 +240,24 @@ export const Localization = {
     sentSuccess: 'Mulțumim! Emailul a fost numărat.',
     sentNotCounted: 'Mulțumim! Pentru aceeași problemă numărăm cel mult un email pe oră.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
+    sendFailed: 'Emailul nu a putut fi trimis. Încearcă din nou.',
+    photosFailed: 'Fotografiile nu au putut fi pregătite pentru email. Încearcă din nou.',
+    photosMissing: (ready: number, wanted: number) =>
+      `${
+        ready === 1
+          ? `Doar o fotografie din ${wanted} a putut fi pregătită.`
+          : `Doar ${ready} din ${wanted} fotografii au putut fi pregătite.`
+      } Poți trimite emailul așa sau poți încerca din nou mai târziu.`,
+    sendWithFewerPhotos: 'Trimite așa',
+    preparingPhotos: 'Se pregătesc fotografiile...',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
+    chooseAppPhotosNote: (count: number) =>
+      count === 1
+        ? 'Doar aplicația Mail primește fotografia automat. În oricare alta o atașezi tu, din galerie.'
+        : 'Doar aplicația Mail primește fotografiile automat. În oricare alta le atașezi tu, din galerie.',
+    mailWithPhotos: (count: number) =>
+      count === 1 ? 'Mail (cu fotografia atașată)' : 'Mail (cu fotografiile atașate)',
     defaultApp: 'Aplicația de email implicită',
     instructionsTitle: 'Instrucțiuni importante',
     instructionsBody:
@@ -254,8 +270,28 @@ export const Localization = {
     instructionsNote:
       'Conform O.G. 27/2002, petiția trebuie să conțină numele și adresa ta pentru a fi luată în considerare.',
     instructionsContinue: 'Am înțeles, deschide emailul',
+    // Where the mail app takes no files from Civiti, the person attaches the photos by hand.
+    manualPhotos: (count: number) =>
+      count === 1
+        ? 'Aplicația ta de email nu poate primi fotografia direct din Civiti. Salveaz-o în galerie, apoi atașeaz-o la email înainte să-l trimiți.'
+        : 'Aplicația ta de email nu poate primi fotografiile direct din Civiti. Salvează-le în galerie, apoi atașează-le la email înainte să-l trimiți.',
+    savePhotos: (count: number) =>
+      count === 1 ? 'Salvează fotografia în galerie' : `Salvează cele ${count} fotografii în galerie`,
+    photosInGallery: (count: number) =>
+      count === 1 ? 'Fotografia este în galeria ta.' : `Cele ${count} fotografii sunt în galeria ta.`,
+    photosPartlyInGallery: (saved: number, count: number) =>
+      saved === 1
+        ? `Doar o fotografie din ${count} este în galeria ta.`
+        : `Doar ${saved} din ${count} fotografii sunt în galeria ta.`,
+    saveAgain: 'Salvează din nou',
+    saveFailed: (count: number) =>
+      count === 1
+        ? 'Fotografia nu a putut fi salvată. Încearcă din nou.'
+        : 'Fotografiile nu au putut fi salvate. Încearcă din nou.',
+    savePermissionDenied:
+      'Civiti nu are voie să adauge fotografii în galerie. Poți permite asta din Setări.',
     // Petition template (O.G. 27/2002), the same as on the website except for the photos:
-    // the website asks people to attach them, the app only gives the link.
+    // the website asks people to attach them, the app attaches them where the phone allows it.
     petition: {
       subjectTemplate: (title: string) =>
         `Petiție - [NUMELE TĂU COMPLET] - ${title}`,
@@ -268,11 +304,12 @@ export const Localization = {
       authorityFallback: 'Autoritate',
       defaultDesiredOutcome:
         'Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.',
-      photosNote: (count: number) =>
+      /** The name the authority sees. Its ending tells the mail app that it is a JPEG. */
+      photoFileName: (position: number) => `fotografie-${position}.jpg`,
+      photosAttached: (count: number) =>
         count === 1
-          ? 'Fotografia care documentează problema poate fi văzută la adresa de mai jos.'
-          : `Cele ${count} fotografii care documentează problema pot fi văzute la adresa de mai jos.`,
-      linkPrefix: 'Documentație completă:',
+          ? 'Atașez o fotografie care documentează problema.'
+          : `Atașez ${count} fotografii care documentează problema.`,
       legalParagraph:
         'Conform O.G. 27/2002, vă rog să îmi comunicați numărul de înregistrare al petiției și răspunsul în termenul legal de 30 de zile.',
       signature: 'Cu stimă,\n[NUMELE TĂU COMPLET]\nTelefon: [NUMĂRUL TĂU DE TELEFON]',

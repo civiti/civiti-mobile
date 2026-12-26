@@ -1,10 +1,11 @@
 import { Localization } from '@/constants/localization';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
-import { getIssueUrl } from '@/utils/issue-url';
 
 type BuildMailtoParams = {
   authority: IssueAuthorityResponse;
   issue: IssueDetailResponse;
+  /** How many photos travel with the email as attachments. */
+  attachedPhotos: number;
 };
 
 export type EmailParts = {
@@ -18,8 +19,10 @@ const { petition } = Localization.email;
 /**
  * Build the petition email required by O.G. 27/2002. The user fills in the [ ]
  * placeholders in their email app.
+ *
+ * It holds no link: authorities set aside petitions that send them to a website.
  */
-export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailParts {
+export function buildEmailParts({ authority, issue, attachedPhotos }: BuildMailtoParams): EmailParts {
   const to = authority.email ?? '';
 
   const subject = petition.subjectTemplate(issue.title ?? '');
@@ -28,10 +31,6 @@ export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailP
   if (issue.district) locationParts.push(issue.district);
   const locationString =
     locationParts.filter(Boolean).join(', ') || petition.locationFallback;
-
-  const photoCount = issue.photos?.length ?? 0;
-  const photosSection =
-    photoCount > 0 ? `${petition.photosNote(photoCount)}\n` : '';
 
   const authorityName = authority.name ?? petition.authorityFallback;
 
@@ -42,7 +41,7 @@ export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailP
     issue.description?.trim(),
     issue.communityImpact?.trim(),
     issue.desiredOutcome?.trim() || petition.defaultDesiredOutcome,
-    `${photosSection}${petition.linkPrefix} ${getIssueUrl(issue.id)}`,
+    attachedPhotos > 0 && petition.photosAttached(attachedPhotos),
     petition.legalParagraph,
     petition.signature,
   ]
