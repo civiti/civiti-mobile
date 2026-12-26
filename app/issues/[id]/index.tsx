@@ -44,11 +44,11 @@ import { useAuth } from '@/store/auth-context';
 import type { CommentResponse } from '@/types/comments';
 import type { ReportReason } from '@/types/reports';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
-import { buildEmailParts } from '@/utils/build-mailto';
 import { composeEmail } from '@/utils/compose-email';
 import { getErrorMessage } from '@/utils/error-message';
 import { getIssueUrl } from '@/utils/issue-url';
 import { formatTimeAgo } from '@/utils/format-time-ago';
+import { PetitionPhotosError, preparePetition } from '@/utils/prepare-petition';
 
 const NOOP = () => {};
 
@@ -632,23 +632,29 @@ export default function IssueDetailScreen() {
   const emailPromptRef = useRef<BottomSheetMethods>(null);
   const emailInstructionsRef = useRef<EmailInstructionsSheetRef>(null);
   const emailFlowActiveRef = useRef(false);
+  const emailPromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Detect return from email client via AppState
+  /** Asks whether the email was sent, once the screen is back in front. */
+  const askIfEmailSent = useCallback(() => {
+    if (emailPromptTimerRef.current) clearTimeout(emailPromptTimerRef.current);
+    emailPromptTimerRef.current = setTimeout(() => {
+      emailPromptRef.current?.snapToIndex(0);
+    }, 300);
+  }, []);
+
+  // Detect return from a mail app that was opened through a link
   useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active' && emailFlowActiveRef.current) {
         emailFlowActiveRef.current = false;
-        timeoutId = setTimeout(() => {
-          emailPromptRef.current?.snapToIndex(0);
-        }, 300);
+        askIfEmailSent();
       }
     });
     return () => {
-      if (timeoutId) clearTimeout(timeoutId);
+      if (emailPromptTimerRef.current) clearTimeout(emailPromptTimerRef.current);
       subscription.remove();
     };
-  }, []);
+  }, [askIfEmailSent]);
 
   const handleBack = useCallback(() => {
     router.back();
@@ -671,26 +677,36 @@ export default function IssueDetailScreen() {
   const handleSendEmail = useCallback(
     (authority: IssueAuthorityResponse) => {
       if (!issue || !authority.email) return;
-      // The petition links to the report, which only its author can open until it is approved.
+      // Until a report is approved, nobody has checked it, and the server counts no email for it.
       if (issue.status !== 'Active') {
         Alert.alert(Localization.email.onlyActive);
         return;
       }
       requireAuth(() => {
-        const email = buildEmailParts({ authority, issue });
+        // The photos are fetched while the person reads the instructions.
+        const petition = preparePetition({ authority, issue });
+        // Its failure is shown after the instructions, or not at all if the person gives up there.
+        petition.catch(() => undefined);
         emailInstructionsRef.current?.open(() => {
-          composeEmail(email)
-            .then((opened) => {
-              emailFlowActiveRef.current = opened;
+          petition
+            .then(({ email, attachments }) => composeEmail(email, attachments))
+            .then((outcome) => {
+              if (outcome === 'sent') trackEmailSent();
+              else if (outcome === 'returned') askIfEmailSent();
+              else emailFlowActiveRef.current = outcome === 'left-app';
             })
             .catch((err) => {
               console.warn('[email] Failed to open email composer for issue', issue.id, err);
-              Alert.alert(Localization.email.openFailed);
+              Alert.alert(
+                err instanceof PetitionPhotosError
+                  ? Localization.email.photosFailed
+                  : Localization.email.openFailed,
+              );
             });
-        });
+        }, petition);
       });
     },
-    [issue, requireAuth],
+    [issue, requireAuth, trackEmailSent, askIfEmailSent],
   );
 
   const handleEmailConfirm = useCallback(() => {
@@ -827,7 +843,7 @@ export default function IssueDetailScreen() {
       {/* Email Instructions — shown before opening composer */}
       <EmailInstructionsSheet ref={emailInstructionsRef} />
 
-      {/* Email Confirmation Prompt — shown after return from email app */}
+      {/* Email Confirmation Prompt — shown after return from a mail app, which does not say whether the email was sent */}
       <EmailPrompt
         ref={emailPromptRef}
         onConfirm={handleEmailConfirm}

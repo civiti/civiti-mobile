@@ -16,13 +16,15 @@ jest.mock('@/components/ui/bottom-sheet', () => ({
 }));
 const mockUseHandle = useImperativeHandle;
 
-const open = async () => {
+const open = async (ready?: Promise<unknown>) => {
   const sheet = createRef<EmailInstructionsSheetRef>();
   const onContinue = jest.fn();
   await render(<EmailInstructionsSheet ref={sheet} />);
-  await act(() => sheet.current?.open(onContinue));
+  await act(() => sheet.current?.open(onContinue, ready));
   return onContinue;
 };
+const pressContinue = () =>
+  fireEvent.press(screen.getByRole('button', { name: Localization.email.instructionsContinue }));
 
 it('goes on to the email even when the button is tapped while the sheet is still opening', async () => {
   const onContinue = await open();
@@ -36,4 +38,42 @@ it('opens no email when the sheet is closed in another way', async () => {
   const onContinue = await open();
   await act(() => mockSheet.close());
   expect(onContinue).not.toHaveBeenCalled();
+});
+
+describe('while the photos are being fetched', () => {
+  it.each(['is ready', 'has failed'])('waits, and goes on when the petition %s', async (end) => {
+    let settle = () => undefined as void;
+    const ready = new Promise<void>((resolve, reject) => {
+      settle = end === 'is ready' ? resolve : () => reject(new Error('no photos'));
+    });
+    const onContinue = await open(ready);
+
+    await pressContinue();
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(screen.getByText(Localization.email.preparingPhotos)).toBeTruthy();
+    expect(screen.getByRole('button', { name: Localization.email.instructionsContinue })).toBeDisabled();
+
+    await act(async () => settle());
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(Localization.email.preparingPhotos)).toBeNull();
+  });
+
+  it('opens no email when the sheet is closed before they are ready', async () => {
+    let settle = () => undefined as void;
+    const onContinue = await open(new Promise<void>((resolve) => (settle = resolve)));
+
+    await pressContinue();
+    await act(() => mockSheet.close());
+    await act(async () => settle());
+
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(screen.queryByText(Localization.email.preparingPhotos)).toBeNull();
+  });
+
+  it('goes on at once when they are ready before the button is tapped', async () => {
+    const onContinue = await open(Promise.resolve());
+    await pressContinue();
+    await act(async () => undefined);
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
 });

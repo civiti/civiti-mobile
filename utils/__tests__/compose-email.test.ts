@@ -1,7 +1,14 @@
-import { ActionSheetIOS, Linking } from 'react-native';
+import * as MailComposer from 'expo-mail-composer';
+import { ActionSheetIOS, Linking, Platform } from 'react-native';
 
 import appConfig from '@/app.config';
-import { buildMailtoUrl, composeEmail, IOS_MAIL_APPS } from '@/utils/compose-email';
+import { buildMailtoUrl, canAttachFiles, composeEmail, IOS_MAIL_APPS } from '@/utils/compose-email';
+
+jest.mock('expo-mail-composer', () => ({
+  MailComposerStatus: { CANCELLED: 'cancelled', SAVED: 'saved', SENT: 'sent', UNDETERMINED: 'undetermined' },
+  isAvailableAsync: jest.fn(),
+  composeAsync: jest.fn(),
+}));
 
 const email = {
   to: 'sesizari@ps1.ro',
@@ -15,11 +22,17 @@ function mockInstalled(...schemes: string[]) {
     .mockImplementation(async (url) => schemes.some((scheme) => url.startsWith(scheme)));
 }
 
+const photos = ['file:///cache/petition-photos/1/p1/fotografie-1.jpg', 'file:///cache/petition-photos/1/p2/fotografie-2.jpg'];
+const composerAnswers = (status: string) =>
+  jest.mocked(MailComposer.composeAsync).mockResolvedValue({ status } as MailComposer.MailComposerResult);
+const onPlatform = (os: typeof Platform.OS) => jest.replaceProperty(Platform, 'OS', os);
+
 let openURL: jest.SpyInstance;
 
 beforeEach(() => {
   jest.clearAllMocks();
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+  jest.mocked(MailComposer.isAvailableAsync).mockResolvedValue(true);
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -51,7 +64,7 @@ it('opens the only available app without asking', async () => {
   mockInstalled('mailto:');
   const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 
-  await expect(composeEmail(email)).resolves.toBe(true);
+  await expect(composeEmail(email)).resolves.toBe('left-app');
   expect(sheet).not.toHaveBeenCalled();
   expect(openURL).toHaveBeenCalledWith(buildMailtoUrl(email));
 });
@@ -62,7 +75,7 @@ it('opens the app the user picks', async () => {
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation((options, callback) => callback(options.options.indexOf('Outlook')));
 
-  await expect(composeEmail(email)).resolves.toBe(true);
+  await expect(composeEmail(email)).resolves.toBe('left-app');
   expect(openURL.mock.calls[0][0]).toMatch(/^ms-outlook:\/\/compose\?to=/);
 });
 
@@ -72,13 +85,73 @@ it('reports a cancelled choice instead of an opened email', async () => {
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation((options, callback) => callback(options.cancelButtonIndex!));
 
-  await expect(composeEmail(email)).resolves.toBe(false);
+  await expect(composeEmail(email)).resolves.toBe('not-sent');
   expect(openURL).not.toHaveBeenCalled();
 });
 
 it('fails when there is no mail app', async () => {
   mockInstalled();
   await expect(composeEmail(email)).rejects.toThrow('No mail app available');
+});
+
+describe('with photos to attach', () => {
+  it('fills in the mail sheet of iOS, and reports an email that was sent', async () => {
+    composerAnswers('sent');
+
+    await expect(composeEmail(email, photos)).resolves.toBe('sent');
+    expect(MailComposer.composeAsync).toHaveBeenCalledWith({
+      recipients: [email.to],
+      subject: email.subject,
+      body: email.body,
+      attachments: photos,
+    });
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it.each(['cancelled', 'saved', 'undetermined'])('counts no email that was %s', async (status) => {
+    composerAnswers(status);
+    await expect(composeEmail(email, photos)).resolves.toBe('not-sent');
+  });
+
+  it('does not believe Android, which always answers that the email was sent', async () => {
+    onPlatform('android');
+    composerAnswers('sent');
+
+    await expect(composeEmail(email, photos)).resolves.toBe('returned');
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it('fails when the mail sheet cannot open', async () => {
+    jest.mocked(MailComposer.composeAsync).mockRejectedValue(new Error('Mail services are not available'));
+    await expect(composeEmail(email, photos)).rejects.toThrow('Mail services are not available');
+  });
+});
+
+it('opens a link on Android when there is nothing to attach', async () => {
+  onPlatform('android');
+
+  await expect(composeEmail(email)).resolves.toBe('left-app');
+  expect(openURL).toHaveBeenCalledWith(buildMailtoUrl(email));
+  expect(MailComposer.composeAsync).not.toHaveBeenCalled();
+});
+
+describe('whether files can be attached', () => {
+  it('is what the phone answers', async () => {
+    await expect(canAttachFiles()).resolves.toBe(true);
+
+    // An iPhone without an account in Apple's Mail app.
+    jest.mocked(MailComposer.isAvailableAsync).mockResolvedValue(false);
+    await expect(canAttachFiles()).resolves.toBe(false);
+
+    jest.mocked(MailComposer.isAvailableAsync).mockRejectedValue(new Error('no module'));
+    await expect(canAttachFiles()).resolves.toBe(false);
+  });
+
+  it('is never so on the web, where the composer says yes and drops the files', async () => {
+    onPlatform('web');
+    await expect(canAttachFiles()).resolves.toBe(false);
+    expect(MailComposer.isAvailableAsync).not.toHaveBeenCalled();
+  });
 });
 
 it('declares every scheme it asks iOS about', () => {

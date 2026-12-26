@@ -1,9 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import type { DraftPhoto } from '@/store/issue-draft';
 
-import { compressImage, deleteTemporaryFile } from './photo-upload';
+import { compressImage, deleteTemporaryFile, saveSmallerJpeg } from './photo-upload';
 
 /** Enough for the AI to read a street scene. A larger copy only costs time and data. */
 const AI_PHOTO_SIZE = 1024;
@@ -45,16 +44,10 @@ export function deleteDraftPhoto(photo: DraftPhoto): void {
 /** A small JPEG copy as base64, for the AI. */
 export async function readPhotoForAi(photo: DraftPhoto): Promise<string> {
   const uri = getDraftPhotoUri(photo);
-  const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
-  const context = ImageManipulator.manipulate(uri);
-  if (Math.max(width, height) > AI_PHOTO_SIZE) {
-    context.resize(width > height ? { width: AI_PHOTO_SIZE } : { height: AI_PHOTO_SIZE });
-  }
-  const image = await context.renderAsync();
-  const { uri: copy, base64 } = await image.saveAsync({
+  const { uri: copy, base64 } = await saveSmallerJpeg(uri, {
+    maxSide: AI_PHOTO_SIZE,
+    quality: AI_PHOTO_QUALITY,
     base64: true,
-    compress: AI_PHOTO_QUALITY,
-    format: SaveFormat.JPEG,
   });
   deleteTemporaryFile(copy);
   if (!base64) throw new Error('The photo could not be read');

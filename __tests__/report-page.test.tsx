@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, AppState, type AlertButton } from 'react-native';
 
 import IssueDetailScreen from '@/app/issues/[id]';
 import { Localization } from '@/constants/localization';
 import { apiClient } from '@/services/api-client';
 import { ApiError, NetworkError } from '@/services/errors';
+import { composeEmail } from '@/utils/compose-email';
+import { PetitionPhotosError, preparePetition } from '@/utils/prepare-petition';
 
 const mockOpenInstructions = jest.fn();
+const mockAskIfSent = jest.fn();
 const mockBack = jest.fn();
 const mockRouter = { back: mockBack, push: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -30,7 +33,20 @@ jest.mock('@/components/email-instructions-sheet', () => {
     },
   };
 });
-jest.mock('@/components/email-prompt', () => ({ EmailPrompt: () => null }));
+jest.mock('@/components/email-prompt', () => {
+  const { useImperativeHandle } = jest.requireActual('react');
+  return {
+    EmailPrompt: ({ ref }: { ref: React.Ref<object> }) => {
+      useImperativeHandle(ref, () => ({ snapToIndex: mockAskIfSent, close: jest.fn() }));
+      return null;
+    },
+  };
+});
+jest.mock('@/utils/compose-email', () => ({ composeEmail: jest.fn() }));
+jest.mock('@/utils/prepare-petition', () => ({
+  PetitionPhotosError: class extends Error {},
+  preparePetition: jest.fn(),
+}));
 jest.mock('@/components/report-sheet', () => ({ ReportSheet: () => null }));
 jest.mock('@/components/vote-button', () => ({ VoteButton: () => null }));
 jest.mock('@/components/photo-gallery', () => ({ PhotoGallery: () => null }));
@@ -88,7 +104,14 @@ async function sendEmailFor(status: string) {
 }
 
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-beforeEach(() => jest.clearAllMocks());
+const petition = {
+  email: { to: 'p@x.ro', subject: 'Petiție', body: 'Text' },
+  attachments: ['file:///cache/petition-photos/1/p1/fotografie-1.jpg'],
+};
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(preparePetition).mockResolvedValue(petition);
+});
 
 it('opens the petition for an active report', async () => {
   await sendEmailFor('active');
@@ -100,6 +123,92 @@ it.each(['underReview', 'rejected', 'cancelled'])('sends none while the report i
   await sendEmailFor(status);
   expect(alert).toHaveBeenCalledWith(Localization.email.onlyActive);
   expect(mockOpenInstructions).not.toHaveBeenCalled();
+});
+
+describe('after the instructions', () => {
+  let becomeActive = () => undefined as void;
+  const emailsCounted = () =>
+    jest.mocked(apiClient).mock.calls.filter(([path]) => String(path).endsWith('/email-sent')).length;
+  /** Taps "Trimite email", then the button of the instructions. */
+  async function sendAndContinue() {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      becomeActive = () => listener('active');
+      return { remove: jest.fn() } as never;
+    });
+    await sendEmailFor('active');
+    const [onContinue, ready] = mockOpenInstructions.mock.calls[0];
+    expect(ready).toBe(jest.mocked(preparePetition).mock.results[0].value);
+    await act(async () => onContinue());
+  }
+  const afterTheDelay = () => act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+
+  it('starts fetching the photos when the instructions open, and opens the email with them', async () => {
+    jest.mocked(composeEmail).mockResolvedValue('not-sent');
+    await sendAndContinue();
+
+    expect(preparePetition).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(preparePetition).mock.calls[0][0].authority.email).toBe('p@x.ro');
+    expect(composeEmail).toHaveBeenCalledWith(petition.email, petition.attachments);
+  });
+
+  it('counts the email that the mail sheet says was sent, without asking', async () => {
+    jest.mocked(composeEmail).mockResolvedValue('sent');
+    await sendAndContinue();
+
+    await waitFor(() => expect(emailsCounted()).toBe(1));
+    await act(() => becomeActive());
+    await afterTheDelay();
+    expect(mockAskIfSent).not.toHaveBeenCalled();
+  });
+
+  it('neither counts nor asks after an email that was given up', async () => {
+    jest.mocked(composeEmail).mockResolvedValue('not-sent');
+    await sendAndContinue();
+
+    await act(() => becomeActive());
+    await afterTheDelay();
+    expect(mockAskIfSent).not.toHaveBeenCalled();
+    expect(emailsCounted()).toBe(0);
+  });
+
+  it('asks when the person is back from a mail app that was opened through a link', async () => {
+    jest.mocked(composeEmail).mockResolvedValue('left-app');
+    await sendAndContinue();
+
+    await afterTheDelay();
+    expect(mockAskIfSent).not.toHaveBeenCalled();
+
+    await act(() => becomeActive());
+    await afterTheDelay();
+    expect(mockAskIfSent).toHaveBeenCalledTimes(1);
+    expect(emailsCounted()).toBe(0);
+  });
+
+  it('asks at once when Android brings the person back', async () => {
+    jest.mocked(composeEmail).mockResolvedValue('returned');
+    await sendAndContinue();
+
+    await afterTheDelay();
+    expect(mockAskIfSent).toHaveBeenCalledTimes(1);
+    expect(emailsCounted()).toBe(0);
+  });
+
+  it('says so when the photos could not be made ready, and opens no email', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.mocked(preparePetition).mockRejectedValue(new PetitionPhotosError());
+    await sendAndContinue();
+
+    expect(alert).toHaveBeenCalledWith(Localization.email.photosFailed);
+    expect(composeEmail).not.toHaveBeenCalled();
+  });
+
+  it('says so when no mail app opens', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.mocked(composeEmail).mockRejectedValue(new Error('No mail app available'));
+    await sendAndContinue();
+
+    expect(alert).toHaveBeenCalledWith(Localization.email.openFailed);
+  });
 });
 
 const refreshWith = (error: Error) =>

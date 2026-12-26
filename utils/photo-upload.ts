@@ -53,6 +53,23 @@ export async function compressImage(
 }
 
 /**
+ * Saves a JPEG copy without metadata, whose longer side is at most `maxSide`.
+ * The copy is a temporary file in the cache folder.
+ */
+export async function saveSmallerJpeg(
+  uri: string,
+  { maxSide, quality, base64 = false }: { maxSide: number; quality: number; base64?: boolean },
+) {
+  const { width, height } = await ImageManipulator.manipulate(uri).renderAsync();
+  const context = ImageManipulator.manipulate(uri);
+  if (Math.max(width, height) > maxSide) {
+    context.resize(width > height ? { width: maxSide } : { height: maxSide });
+  }
+  const image = await context.renderAsync();
+  return image.saveAsync({ base64, compress: quality, format: SaveFormat.JPEG });
+}
+
+/**
  * Delete a photo from the cache folder: the camera, the gallery and the compression
  * leave full-size copies there, with the place in their metadata. Other files stay.
  */

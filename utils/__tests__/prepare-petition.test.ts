@@ -1,0 +1,79 @@
+import type { IssueDetailResponse } from '@/types/issues';
+
+import { canAttachFiles } from '../compose-email';
+import { preparePetitionPhotos } from '../petition-photos';
+import { PetitionPhotosError, preparePetition } from '../prepare-petition';
+
+jest.mock('../compose-email', () => ({ canAttachFiles: jest.fn() }));
+jest.mock('../petition-photos', () => ({
+  ...jest.requireActual<typeof import('../petition-photos')>('../petition-photos'),
+  preparePetitionPhotos: jest.fn(),
+}));
+jest.mock('expo-file-system', () => ({}));
+jest.mock('../photo-upload', () => ({}));
+
+const authority = { authorityId: 'a1', name: 'Primăria', email: 'p@x.ro', isPredefined: true };
+const photo = (id: string, url: string | null = `https://x/${id}.jpg`) => ({
+  id,
+  url,
+  description: null,
+  isPrimary: false,
+  createdAt: '',
+});
+const issueWith = (photos: IssueDetailResponse['photos']) =>
+  ({ id: 'abc', title: 'Groapă', description: 'O groapă.', address: 'Strada Test 1', photos }) as IssueDetailResponse;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(canAttachFiles).mockResolvedValue(true);
+});
+
+it('attaches the photos and says how many in the text', async () => {
+  jest.mocked(preparePetitionPhotos).mockResolvedValue(['file:///1.jpg', 'file:///2.jpg']);
+  const photos = [photo('p1'), photo('p2')];
+
+  const { email, attachments } = await preparePetition({ authority, issue: issueWith(photos) });
+
+  expect(preparePetitionPhotos).toHaveBeenCalledWith(photos);
+  expect(attachments).toEqual(['file:///1.jpg', 'file:///2.jpg']);
+  expect(email.to).toBe('p@x.ro');
+  expect(email.body).toContain('Atașez 2 fotografii care documentează problema.');
+});
+
+it('counts in the text only the photos that are really attached', async () => {
+  jest.mocked(preparePetitionPhotos).mockResolvedValue(['file:///2.jpg']);
+
+  const { email, attachments } = await preparePetition({
+    authority,
+    issue: issueWith([photo('p1'), photo('p2')]),
+  });
+
+  expect(attachments).toEqual(['file:///2.jpg']);
+  expect(email.body).toContain('Atașez o fotografie care documentează problema.');
+});
+
+it('opens no petition when no photo could be made ready', async () => {
+  jest.mocked(preparePetitionPhotos).mockResolvedValue([]);
+
+  await expect(preparePetition({ authority, issue: issueWith([photo('p1')]) })).rejects.toBeInstanceOf(
+    PetitionPhotosError,
+  );
+});
+
+it('writes a petition without photos where the phone cannot attach files', async () => {
+  jest.mocked(canAttachFiles).mockResolvedValue(false);
+
+  const { email, attachments } = await preparePetition({ authority, issue: issueWith([photo('p1')]) });
+
+  expect(preparePetitionPhotos).not.toHaveBeenCalled();
+  expect(attachments).toEqual([]);
+  expect(email.body).not.toMatch(/fotografi|https?:/i);
+});
+
+it.each([[null], [[]], [[photo('p1', null)]]])('has nothing to fetch for a report with photos %j', async (photos) => {
+  const { attachments } = await preparePetition({ authority, issue: issueWith(photos) });
+
+  expect(canAttachFiles).not.toHaveBeenCalled();
+  expect(preparePetitionPhotos).not.toHaveBeenCalled();
+  expect(attachments).toEqual([]);
+});

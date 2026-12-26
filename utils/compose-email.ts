@@ -1,3 +1,4 @@
+import * as MailComposer from 'expo-mail-composer';
 import { ActionSheetIOS, Linking, Platform } from 'react-native';
 
 import { Localization } from '@/constants/localization';
@@ -7,6 +8,17 @@ export type Email = {
   subject: string;
   body: string;
 };
+
+/** What the app knows once the email was put in front of the person. */
+export type ComposeOutcome =
+  /** The mail sheet of iOS says the email is on its way. */
+  | 'sent'
+  /** The person gave up, or kept the email as a draft. */
+  | 'not-sent'
+  /** A mail app is open. Whether the email was sent can only be asked when the person is back. */
+  | 'left-app'
+  /** The person is back from a mail app on Android, which does not say what happened there. */
+  | 'returned';
 
 type MailApp = {
   label: string;
@@ -95,16 +107,25 @@ function chooseApp(apps: readonly MailApp[]): Promise<MailApp | null> {
 }
 
 /**
- * Opens a mail app with the email filled in. On iOS the user chooses when
- * several are installed; Android offers its own choice.
+ * Whether this phone can open an email with files attached. A link to a mail app, which is
+ * all that `openMailApp` has, carries only the recipient, the subject and the text.
  *
- * Resolves to false when the user cancels on iOS, and rejects when no app can
- * open it. Android does not report a cancelled choice.
+ * On iOS only the mail sheet of the system takes files, and it exists only for someone who
+ * has an account in Apple's Mail app. On the web the composer says yes and drops the files.
  */
-export async function composeEmail(email: Email): Promise<boolean> {
+export async function canAttachFiles(): Promise<boolean> {
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return false;
+  return MailComposer.isAvailableAsync().catch(() => false);
+}
+
+/**
+ * Opens a mail app through a link. On iOS the user chooses when several are installed;
+ * Android offers its own choice.
+ */
+async function openMailApp(email: Email): Promise<ComposeOutcome> {
   if (Platform.OS !== 'ios') {
     await Linking.openURL(buildMailtoUrl(email));
-    return true;
+    return 'left-app';
   }
 
   const installed = await Promise.all(
@@ -116,8 +137,34 @@ export async function composeEmail(email: Email): Promise<boolean> {
   }
 
   const app = available.length === 1 ? available[0] : await chooseApp(available);
-  if (!app) return false;
+  if (!app) return 'not-sent';
 
   await Linking.openURL(app.buildUrl(email));
-  return true;
+  return 'left-app';
+}
+
+/** Opens the email with files attached. Call it only when `canAttachFiles` said yes. */
+async function openWithAttachments(email: Email, attachments: readonly string[]): Promise<ComposeOutcome> {
+  const { status } = await MailComposer.composeAsync({
+    recipients: [email.to],
+    subject: email.subject,
+    body: email.body,
+    attachments: [...attachments],
+  });
+  // Android answers "sent" whatever the person did in the mail app.
+  if (Platform.OS === 'android') return 'returned';
+  return status === MailComposer.MailComposerStatus.SENT ? 'sent' : 'not-sent';
+}
+
+/**
+ * Puts the email in front of the person, filled in. With `attachments` (files on the phone)
+ * it opens where files can be attached; without, in a mail app, through a link.
+ *
+ * Rejects when no app can open it.
+ */
+export function composeEmail(
+  email: Email,
+  attachments: readonly string[] = [],
+): Promise<ComposeOutcome> {
+  return attachments.length > 0 ? openWithAttachments(email, attachments) : openMailApp(email);
 }

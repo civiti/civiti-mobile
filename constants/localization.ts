@@ -240,6 +240,9 @@ export const Localization = {
     sentSuccess: 'Mulțumim! Emailul a fost numărat.',
     sentNotCounted: 'Mulțumim! Pentru aceeași problemă numărăm cel mult un email pe oră.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
+    photosFailed:
+      'Fotografiile nu au putut fi pregătite pentru email. Verifică conexiunea la internet și încearcă din nou.',
+    preparingPhotos: 'Se pregătesc fotografiile…',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
     defaultApp: 'Aplicația de email implicită',
@@ -255,7 +258,7 @@ export const Localization = {
       'Conform O.G. 27/2002, petiția trebuie să conțină numele și adresa ta pentru a fi luată în considerare.',
     instructionsContinue: 'Am înțeles, deschide emailul',
     // Petition template (O.G. 27/2002), the same as on the website except for the photos:
-    // the website asks people to attach them, the app only gives the link.
+    // the website asks people to attach them, the app attaches them where the phone allows it.
     petition: {
       subjectTemplate: (title: string) =>
         `Petiție - [NUMELE TĂU COMPLET] - ${title}`,
@@ -268,11 +271,10 @@ export const Localization = {
       authorityFallback: 'Autoritate',
       defaultDesiredOutcome:
         'Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.',
-      photosNote: (count: number) =>
+      photosAttached: (count: number) =>
         count === 1
-          ? 'Fotografia care documentează problema poate fi văzută la adresa de mai jos.'
-          : `Cele ${count} fotografii care documentează problema pot fi văzute la adresa de mai jos.`,
-      linkPrefix: 'Documentație completă:',
+          ? 'Atașez o fotografie care documentează problema.'
+          : `Atașez ${count} fotografii care documentează problema.`,
       legalParagraph:
         'Conform O.G. 27/2002, vă rog să îmi comunicați numărul de înregistrare al petiției și răspunsul în termenul legal de 30 de zile.',
       signature: 'Cu stimă,\n[NUMELE TĂU COMPLET]\nTelefon: [NUMĂRUL TĂU DE TELEFON]',

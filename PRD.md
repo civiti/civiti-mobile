@@ -271,8 +271,8 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
    - **To**: `authority.email`
    - **Subject**: `[URGENT] Sesizare cetățenească - {issue.title} - {issue.district}, București`
    - **Body**: Romanian template (see below)
-3. Opens native email client via `Linking.openURL(mailto)`
-4. On return to app, show prompt: "Ai trimis emailul?" (Da / Nu buttons)
+3. Opens the email with the report's photos attached and no link in the text (authorities set aside petitions that send them to a website): `expo-mail-composer` on Android and, on iOS, for people with an account in Apple's Mail app. Other mail apps on iOS take only a link (`Linking.openURL`), which carries no files.
+4. The mail sheet of iOS says whether the email was sent. After any other mail app, on return to app, show prompt: "Ai trimis emailul?" (Da / Nu buttons)
 5. If "Da" → `POST /api/issues/{id}/email-sent` with `{ targetAuthority: authority.email }` → show points earned toast
 6. Requires auth (use `requireAuth` wrapper)
 
