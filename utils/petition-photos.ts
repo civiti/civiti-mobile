@@ -31,7 +31,9 @@ const pending = new Map<string, Promise<string>>();
  * When some are missing and this says yes, the person is asked before the email opens.
  */
 export function isEnoughToSend(ready: number, wanted: number): boolean {
-  // TODO(human): choose the rule. Today one photo is enough, and none is not.
+  // One photo is enough, and none is not: a petition with some of its proof is still worth
+  // sending, and one without any is what the authority sets aside. A report without photos
+  // needs none.
   return wanted === 0 || ready > 0;
 }
 
