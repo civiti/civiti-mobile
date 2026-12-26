@@ -23,6 +23,11 @@ type ThemedBottomSheetProps = PropsWithChildren<{
   onChange?: (index: number) => void;
   /** Called each time the sheet has closed, even if it was closed before it had fully opened. */
   onClose?: () => void;
+  /**
+   * Called when the sheet starts to slide shut, whoever asked for it. The person can still
+   * catch it and pull it back up, and then `onClose` does not follow.
+   */
+  onClosing?: () => void;
   enablePanDownToClose?: boolean;
   backdropPressBehavior?: 'close' | 'none' | 'collapse';
 }>;
@@ -43,7 +48,7 @@ function BackButton({ closes }: { closes: boolean }) {
 }
 
 export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheetProps>(
-  function ThemedBottomSheet({ snapPoints, contentStyle, onChange, onClose, enablePanDownToClose = true, backdropPressBehavior = 'close', children }, ref) {
+  function ThemedBottomSheet({ snapPoints, contentStyle, onChange, onClose, onClosing, enablePanDownToClose = true, backdropPressBehavior = 'close', children }, ref) {
     const surfaceColor = useThemeColor({}, 'surface');
     const borderColor = useThemeColor({}, 'border');
     const { bottom } = useSafeAreaInsets();
@@ -93,7 +98,10 @@ export const ThemedBottomSheet = forwardRef<GorhomBottomSheet, ThemedBottomSheet
         snapPoints={snapPoints}
         enablePanDownToClose={enablePanDownToClose}
         onChange={handleChange}
-        onAnimate={(_from, to) => showIfOpen(to)}
+        onAnimate={(_from, to) => {
+          showIfOpen(to);
+          if (to < 0) onClosing?.();
+        }}
         onClose={handleClose}
         containerStyle={!isVisible && styles.closed}
         backdropComponent={isVisible ? renderBackdrop : undefined}

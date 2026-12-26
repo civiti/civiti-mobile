@@ -13,6 +13,8 @@ export type Petition = {
   email: Email;
   /** Photos of the report as files on the phone. Empty where the phone cannot attach files. */
   attachments: string[];
+  /** How many photos the phone could have attached and are not there, so that the person is told. */
+  missingPhotos: number;
 };
 
 /**
@@ -37,5 +39,6 @@ export async function preparePetition({
   return {
     email: buildEmailParts({ authority, issue, attachedPhotos: attachments.length }),
     attachments,
+    missingPhotos: canAttach ? photos.length - attachments.length : 0,
   };
 }

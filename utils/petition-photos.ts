@@ -1,18 +1,23 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { Localization } from '@/constants/localization';
 import type { IssuePhotoResponse } from '@/types/issues';
 
 import { deleteTemporaryFile, saveSmallerJpeg } from './photo-upload';
 
 /**
- * Photos from the website can be 10 MB each and in other formats. An email that is too
- * large for the authority's server comes back, so every photo is attached as a JPEG of
- * a few hundred kilobytes.
+ * The app and the website store photos of about 1 MB, and a report made in another way can
+ * hold any size and format. An email that is too large for the authority's server comes
+ * back, so every photo is attached as a JPEG of a few hundred kilobytes.
  */
 const MAX_SIDE = 1600;
 const QUALITY = 0.8;
-/** For one photo. A download that stalls never fails by itself. */
-const DOWNLOAD_TIMEOUT_MS = 30_000;
+/** A download that brings nothing for this long is given up. */
+const STALL_LIMIT_MS = 20_000;
+/** And so is one that takes this long, however it goes: about 1 MB at 100 kbit/s. */
+const DOWNLOAD_LIMIT_MS = 90_000;
+/** On a slow connection one photo that arrives is worth more than eight that are halfway. */
+const PHOTOS_AT_ONCE = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const getRoot = () => new Directory(Paths.cache, 'petition-photos');
@@ -22,7 +27,8 @@ const pending = new Map<string, Promise<string>>();
 
 /**
  * Whether the petition may be opened when only `ready` of its `wanted` photos could be
- * prepared. When not, the person is asked to try again.
+ * prepared. When not, the person is asked to try again; photos that are ready are kept.
+ * When some are missing and this says yes, the person is asked before the email opens.
  */
 export function isEnoughToSend(ready: number, wanted: number): boolean {
   // TODO(human): choose the rule. Today one photo is enough, and none is not.
@@ -53,11 +59,21 @@ function getExtension(url: string): string {
 
 async function download(url: string, destination: File): Promise<void> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  const giveUp = () => controller.abort();
+  const limit = setTimeout(giveUp, DOWNLOAD_LIMIT_MS);
+  let stall = setTimeout(giveUp, STALL_LIMIT_MS);
   try {
-    await File.downloadFileAsync(url, destination, { idempotent: true, signal: controller.signal });
+    await File.downloadFileAsync(url, destination, {
+      idempotent: true,
+      signal: controller.signal,
+      onProgress: () => {
+        clearTimeout(stall);
+        stall = setTimeout(giveUp, STALL_LIMIT_MS);
+      },
+    });
   } finally {
-    clearTimeout(timer);
+    clearTimeout(limit);
+    clearTimeout(stall);
   }
 }
 
@@ -81,35 +97,50 @@ async function preparePhoto(url: string, folder: Directory, attachment: File): P
   }
 }
 
+/** Runs `work` for every item, a few at a time, and keeps the order of the items. */
+async function mapAFewAtOnce<Item, Result>(
+  items: readonly Item[],
+  work: (item: Item, index: number) => Promise<Result>,
+): Promise<Result[]> {
+  const results = new Array<Result>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PHOTOS_AT_ONCE, items.length) }, worker));
+  return results;
+}
+
 /**
- * Keeps a small JPEG copy of each photo on the phone, to attach to the petition. The file
- * name is the one the authority sees, and a mail app reads the type from its ending.
+ * Keeps a small JPEG copy of each photo on the phone, to attach to the petition.
  *
  * Resolves to the files that are ready, in the order of the photos. A photo that could
- * not be prepared is left out; see `isEnoughToSend`.
+ * not be prepared is left out; see `isEnoughToSend`. Its number stays free, because the
+ * name of a file is also how the next petition finds it.
  */
 export async function preparePetitionPhotos(photos: readonly IssuePhotoResponse[]): Promise<string[]> {
   const today = Math.floor(Date.now() / DAY_MS);
   removeOldPhotos(today);
 
-  const results = await Promise.all(
-    photos.map(async ({ id, url }, index) => {
-      if (!url) return null;
-      const folder = new Directory(getRoot(), String(today), encodeURIComponent(id));
-      const attachment = new File(folder, `fotografie-${index + 1}.jpg`);
+  const results = await mapAFewAtOnce(photos, async ({ id, url }, index) => {
+    if (!url) return null;
+    const folder = new Directory(getRoot(), String(today), encodeURIComponent(id));
+    const attachment = new File(folder, Localization.email.petition.photoFileName(index + 1));
 
-      let task = pending.get(attachment.uri);
-      if (!task) {
-        task = preparePhoto(url, folder, attachment).finally(() => pending.delete(attachment.uri));
-        pending.set(attachment.uri, task);
-      }
-      try {
-        return await task;
-      } catch (err) {
-        console.warn('[petition-photos] Photo', id, 'could not be prepared:', err);
-        return null;
-      }
-    }),
-  );
+    let task = pending.get(attachment.uri);
+    if (!task) {
+      task = preparePhoto(url, folder, attachment).finally(() => pending.delete(attachment.uri));
+      pending.set(attachment.uri, task);
+    }
+    try {
+      return await task;
+    } catch (err) {
+      console.warn('[petition-photos] Photo', id, 'could not be prepared:', err);
+      return null;
+    }
+  });
   return results.filter((uri) => uri !== null);
 }

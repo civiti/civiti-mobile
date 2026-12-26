@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/bottom-sheet';
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
+import { useAnnouncement } from '@/hooks/use-announcement';
 import { useThemeColor } from '@/hooks/use-theme-color';
 
 export type EmailInstructionsSheetRef = {
@@ -29,6 +30,7 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
     /** Changes each time the sheet opens or closes, so that an old wait opens no email. */
     const visitRef = useRef(0);
     const [isWaiting, setIsWaiting] = useState(false);
+    useAnnouncement(isWaiting ? Localization.email.preparingPhotos : null);
     const textSecondary = useThemeColor({}, 'textSecondary');
 
     useImperativeHandle(ref, () => ({
@@ -65,6 +67,14 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
       readyRef.current.then(afterWait, afterWait);
     }, []);
 
+    // The person closes the sheet while it waits: the wait must open no email, even if it ends
+    // while the sheet is still sliding shut. If they pull the sheet back up, the button works again.
+    const handleClosing = useCallback(() => {
+      if (pendingContinueRef.current) return;
+      visitRef.current += 1;
+      setIsWaiting(false);
+    }, []);
+
     // Not onChange: it says nothing when the button is tapped while the sheet is still sliding up.
     const handleClose = useCallback(() => {
       visitRef.current += 1;
@@ -76,7 +86,7 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
     }, []);
 
     return (
-      <ThemedBottomSheet ref={sheetRef} onClose={handleClose}>
+      <ThemedBottomSheet ref={sheetRef} onClose={handleClose} onClosing={handleClosing}>
         <ThemedText type="h3">{Localization.email.instructionsTitle}</ThemedText>
 
         <ThemedText type="body">{Localization.email.instructionsBody}</ThemedText>

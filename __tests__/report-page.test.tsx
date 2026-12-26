@@ -6,7 +6,7 @@ import IssueDetailScreen from '@/app/issues/[id]';
 import { Localization } from '@/constants/localization';
 import { apiClient } from '@/services/api-client';
 import { ApiError, NetworkError } from '@/services/errors';
-import { composeEmail } from '@/utils/compose-email';
+import { composeEmail, EmailSendError } from '@/utils/compose-email';
 import { PetitionPhotosError, preparePetition } from '@/utils/prepare-petition';
 
 const mockOpenInstructions = jest.fn();
@@ -42,7 +42,10 @@ jest.mock('@/components/email-prompt', () => {
     },
   };
 });
-jest.mock('@/utils/compose-email', () => ({ composeEmail: jest.fn() }));
+jest.mock('@/utils/compose-email', () => ({
+  EmailSendError: class extends Error {},
+  composeEmail: jest.fn(),
+}));
 jest.mock('@/utils/prepare-petition', () => ({
   PetitionPhotosError: class extends Error {},
   preparePetition: jest.fn(),
@@ -107,6 +110,7 @@ const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 const petition = {
   email: { to: 'p@x.ro', subject: 'Petiție', body: 'Text' },
   attachments: ['file:///cache/petition-photos/1/p1/fotografie-1.jpg'],
+  missingPhotos: 0,
 };
 beforeEach(() => {
   jest.clearAllMocks();
@@ -200,6 +204,51 @@ describe('after the instructions', () => {
 
     expect(alert).toHaveBeenCalledWith(Localization.email.photosFailed);
     expect(composeEmail).not.toHaveBeenCalled();
+  });
+
+  // Without the screen's own handler, Jest fails this test for a rejection nobody handled.
+  it('says nothing about photos that failed when the person gives up at the instructions', async () => {
+    jest.mocked(preparePetition).mockRejectedValue(new PetitionPhotosError());
+    await sendEmailFor('active');
+    await act(async () => undefined);
+
+    expect(mockOpenInstructions).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  describe('when only some photos are ready', () => {
+    const buttons = () => alert.mock.calls[0][2] as AlertButton[];
+    beforeEach(() => {
+      jest.mocked(preparePetition).mockResolvedValue({ ...petition, missingPhotos: 3 });
+      jest.mocked(composeEmail).mockResolvedValue('not-sent');
+    });
+
+    it('asks before it opens an email with fewer photos', async () => {
+      await sendAndContinue();
+
+      expect(alert.mock.calls[0][0]).toBe(Localization.email.photosMissing(1, 4));
+      expect(composeEmail).not.toHaveBeenCalled();
+
+      await act(async () => buttons().find((button) => button.style === 'cancel')?.onPress?.());
+      expect(composeEmail).not.toHaveBeenCalled();
+    });
+
+    it('opens it when the person agrees', async () => {
+      await sendAndContinue();
+      await act(async () =>
+        buttons().find((button) => button.text === Localization.email.sendWithFewerPhotos)?.onPress?.(),
+      );
+
+      expect(composeEmail).toHaveBeenCalledWith(petition.email, petition.attachments);
+    });
+  });
+
+  it('says that the email was not sent when the mail sheet was open and sending failed', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    jest.mocked(composeEmail).mockRejectedValue(new EmailSendError());
+    await sendAndContinue();
+
+    expect(alert).toHaveBeenCalledWith(Localization.email.sendFailed);
   });
 
   it('says so when no mail app opens', async () => {

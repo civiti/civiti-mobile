@@ -4,12 +4,14 @@ import { createRef, useImperativeHandle, type ReactNode, type Ref } from 'react'
 import { EmailInstructionsSheet, type EmailInstructionsSheetRef } from '@/components/email-instructions-sheet';
 import { Localization } from '@/constants/localization';
 
-type SheetProps = { ref: Ref<object>; onClose?: () => void; children: ReactNode };
-const mockSheet = { close: () => undefined as void };
+type SheetProps = { ref: Ref<object>; onClose?: () => void; onClosing?: () => void; children: ReactNode };
+const mockSheet = { close: () => undefined as void, startClosing: () => undefined as void };
 // Like the library when a sheet is closed while it is still opening: only onClose is called.
 jest.mock('@/components/ui/bottom-sheet', () => ({
-  ThemedBottomSheet: function MockSheet({ ref, onClose, children }: SheetProps) {
+  ThemedBottomSheet: function MockSheet({ ref, onClose, onClosing, children }: SheetProps) {
     mockSheet.close = () => onClose?.();
+    // A swipe down: the sheet slides shut for a while before onClose.
+    mockSheet.startClosing = () => onClosing?.();
     mockUseHandle(ref, () => ({ snapToIndex: jest.fn(), close: () => onClose?.() }));
     return children;
   },
@@ -68,6 +70,31 @@ describe('while the photos are being fetched', () => {
 
     expect(onContinue).not.toHaveBeenCalled();
     expect(screen.queryByText(Localization.email.preparingPhotos)).toBeNull();
+  });
+
+  it('opens no email when they become ready while the sheet slides shut', async () => {
+    let settle = () => undefined as void;
+    const onContinue = await open(new Promise<void>((resolve) => (settle = resolve)));
+
+    await pressContinue();
+    await act(() => mockSheet.startClosing());
+    await act(async () => settle());
+    await act(() => mockSheet.close());
+
+    expect(onContinue).not.toHaveBeenCalled();
+  });
+
+  it('lets the button be tapped again when the sheet is pulled back up', async () => {
+    let settle = () => undefined as void;
+    const onContinue = await open(new Promise<void>((resolve) => (settle = resolve)));
+
+    await pressContinue();
+    await act(() => mockSheet.startClosing());
+    expect(screen.getByRole('button', { name: Localization.email.instructionsContinue })).toBeEnabled();
+
+    await pressContinue();
+    await act(async () => settle());
+    expect(onContinue).toHaveBeenCalledTimes(1);
   });
 
   it('goes on at once when they are ready before the button is tapped', async () => {

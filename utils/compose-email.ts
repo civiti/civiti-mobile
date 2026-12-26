@@ -20,6 +20,14 @@ export type ComposeOutcome =
   /** The person is back from a mail app on Android, which does not say what happened there. */
   | 'returned';
 
+/** The mail sheet was open, and the email was neither sent nor kept. */
+export class EmailSendError extends Error {
+  name = 'EmailSendError';
+}
+
+/** What the mail sheet of iOS answers once it has been on screen and the email did not leave. */
+const SEND_FAILURE_CODES = ['ERR_SENDING_FAILED', 'ERR_UNKNOWN_RESULT'];
+
 type MailApp = {
   label: string;
   /** Opened only to ask iOS whether the app is installed. Each scheme must be in
@@ -150,6 +158,8 @@ async function openWithAttachments(email: Email, attachments: readonly string[])
     subject: email.subject,
     body: email.body,
     attachments: [...attachments],
+  }).catch((err: { code?: string; message?: string }) => {
+    throw SEND_FAILURE_CODES.includes(err?.code ?? '') ? new EmailSendError(err.message) : err;
   });
   // Android answers "sent" whatever the person did in the mail app.
   if (Platform.OS === 'android') return 'returned';
@@ -160,7 +170,7 @@ async function openWithAttachments(email: Email, attachments: readonly string[])
  * Puts the email in front of the person, filled in. With `attachments` (files on the phone)
  * it opens where files can be attached; without, in a mail app, through a link.
  *
- * Rejects when no app can open it.
+ * Rejects when no app can open it, and with an `EmailSendError` when sending failed.
  */
 export function composeEmail(
   email: Email,

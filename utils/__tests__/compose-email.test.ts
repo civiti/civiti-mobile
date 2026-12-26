@@ -2,7 +2,7 @@ import * as MailComposer from 'expo-mail-composer';
 import { ActionSheetIOS, Linking, Platform } from 'react-native';
 
 import appConfig from '@/app.config';
-import { buildMailtoUrl, canAttachFiles, composeEmail, IOS_MAIL_APPS } from '@/utils/compose-email';
+import { buildMailtoUrl, canAttachFiles, composeEmail, EmailSendError, IOS_MAIL_APPS } from '@/utils/compose-email';
 
 jest.mock('expo-mail-composer', () => ({
   MailComposerStatus: { CANCELLED: 'cancelled', SAVED: 'saved', SENT: 'sent', UNDETERMINED: 'undetermined' },
@@ -122,9 +122,21 @@ describe('with photos to attach', () => {
   });
 
   it('fails when the mail sheet cannot open', async () => {
-    jest.mocked(MailComposer.composeAsync).mockRejectedValue(new Error('Mail services are not available'));
-    await expect(composeEmail(email, photos)).rejects.toThrow('Mail services are not available');
+    const unavailable = Object.assign(new Error('Mail services are not available'), { code: 'ERR_CANNOT_SEND_MAIL' });
+    jest.mocked(MailComposer.composeAsync).mockRejectedValue(unavailable);
+
+    const failure = await composeEmail(email, photos).catch((err) => err);
+    expect(failure).toBe(unavailable);
+    expect(failure).not.toBeInstanceOf(EmailSendError);
   });
+
+  it.each(['ERR_SENDING_FAILED', 'ERR_UNKNOWN_RESULT'])(
+    'tells an email that was open and did not leave (%s) from one that never opened',
+    async (code) => {
+      jest.mocked(MailComposer.composeAsync).mockRejectedValue(Object.assign(new Error('failed'), { code }));
+      await expect(composeEmail(email, photos)).rejects.toBeInstanceOf(EmailSendError);
+    },
+  );
 });
 
 it('opens a link on Android when there is nothing to attach', async () => {

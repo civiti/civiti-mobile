@@ -7,6 +7,7 @@ import { saveSmallerJpeg } from '../photo-upload';
 
 /** What is on the phone. */
 const mockFiles = new Set<string>();
+const mockFolders = new Set<string>();
 jest.mock('expo-file-system', () => {
   class Entry {
     uri: string;
@@ -17,16 +18,18 @@ jest.mock('expo-file-system', () => {
       return this.uri.slice(this.uri.lastIndexOf('/') + 1);
     }
     get exists() {
-      return [...mockFiles].some((uri) => uri === this.uri || uri.startsWith(`${this.uri}/`));
+      return [...mockFiles, ...mockFolders].some((uri) => uri === this.uri || uri.startsWith(`${this.uri}/`));
     }
     delete() {
-      for (const uri of [...mockFiles]) {
-        if (uri === this.uri || uri.startsWith(`${this.uri}/`)) mockFiles.delete(uri);
+      for (const all of [mockFiles, mockFolders]) {
+        for (const uri of [...all]) {
+          if (uri === this.uri || uri.startsWith(`${this.uri}/`)) all.delete(uri);
+        }
       }
     }
   }
   class MockDirectory extends Entry {
-    create = () => undefined;
+    create = () => mockFolders.add(this.uri);
     list() {
       const names = new Set(
         [...mockFiles]
@@ -38,10 +41,10 @@ jest.mock('expo-file-system', () => {
   }
   class MockFile extends Entry {
     static downloadFileAsync = jest.fn();
-    move = async (to: { uri: string }) => {
+    async move(to: { uri: string }) {
       mockFiles.delete(this.uri);
       mockFiles.add(to.uri);
-    };
+    }
   }
   return {
     Paths: { cache: { uri: 'file:///cache' } },
@@ -51,8 +54,9 @@ jest.mock('expo-file-system', () => {
 });
 jest.mock('../photo-upload', () => ({
   saveSmallerJpeg: jest.fn(),
-  deleteTemporaryFile: jest.fn(),
+  deleteTemporaryFile: jest.fn((uri: string) => mockFiles.delete(uri)),
 }));
+jest.mock('@/services/auth', () => ({ supabase: {} }));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TODAY = 20_000;
@@ -65,10 +69,14 @@ let copies = 0;
 beforeEach(() => {
   jest.clearAllMocks();
   mockFiles.clear();
+  mockFolders.clear();
   copies = 0;
   jest.spyOn(Date, 'now').mockReturnValue(TODAY * DAY_MS + 1000);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.mocked(File.downloadFileAsync).mockImplementation(async (_url, destination) => {
+    // As on a phone, a file cannot be written into a folder that is not there.
+    const folder = destination.uri.slice(0, destination.uri.lastIndexOf('/'));
+    if (!mockFolders.has(folder)) throw new Error(`No such folder: ${folder}`);
     mockFiles.add(destination.uri);
     return destination as File;
   });
@@ -132,21 +140,79 @@ it('leaves out a photo that cannot be downloaded or read, and keeps the others',
   await expect(preparePetitionPhotos([photo('p1')])).resolves.toEqual([`${root}/${TODAY}/p1/fotografie-1.jpg`]);
 });
 
-it('gives up on a download that stalls', async () => {
-  jest.useFakeTimers();
-  try {
+it('reads a photo whose address has no ending as a JPEG', async () => {
+  await preparePetitionPhotos([photo('p1', 'https://cdn.example/photo?id=7')]);
+  expect((jest.mocked(File.downloadFileAsync).mock.calls[0][1] as File).uri).toBe(`${root}/${TODAY}/p1/original.jpg`);
+});
+
+it('leaves nothing behind when the copy cannot be put in its place', async () => {
+  const move = jest.spyOn(File.prototype, 'move').mockRejectedValueOnce(new Error('disk full') as never);
+
+  await expect(preparePetitionPhotos([photo('p1')])).resolves.toEqual([]);
+  expect([...mockFiles]).toEqual([]);
+  move.mockRestore();
+});
+
+it('fetches two photos at a time, so that a slow connection brings at least some', async () => {
+  let running = 0;
+  let most = 0;
+  jest.mocked(File.downloadFileAsync).mockImplementation(async (_url, destination) => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    running -= 1;
+    mockFiles.add(destination.uri);
+    return destination as File;
+  });
+
+  const uris = await preparePetitionPhotos(['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => photo(id)));
+
+  expect(most).toBe(2);
+  expect(uris.map((uri) => uri.slice(uri.lastIndexOf('/') + 1))).toEqual([
+    'fotografie-1.jpg',
+    'fotografie-2.jpg',
+    'fotografie-3.jpg',
+    'fotografie-4.jpg',
+    'fotografie-5.jpg',
+  ]);
+});
+
+describe('a download on a bad connection', () => {
+  /** A download that only ends when it is given up, and reports progress when told to. */
+  let progress = () => undefined as void;
+  beforeEach(() => {
+    jest.useFakeTimers();
     jest.mocked(File.downloadFileAsync).mockImplementation(
       (_url, _to, options) =>
         new Promise((_, reject) => {
+          progress = () => options?.onProgress?.({ bytesWritten: 1, totalBytes: -1 });
           options?.signal?.addEventListener('abort', () => reject(new Error('AbortError')));
         }),
     );
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('is given up when nothing arrives for 20 seconds', async () => {
     const result = preparePetitionPhotos([photo('p1')]);
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(19_000);
+    progress();
+    await jest.advanceTimersByTimeAsync(19_000);
+    expect(jest.mocked(File.downloadFileAsync).mock.calls[0][2]?.signal?.aborted).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(1_000);
     await expect(result).resolves.toEqual([]);
-  } finally {
-    jest.useRealTimers();
-  }
+  });
+
+  it('is given up after a minute and a half, however slowly it still goes', async () => {
+    const result = preparePetitionPhotos([photo('p1')]);
+    for (let seconds = 0; seconds < 80; seconds += 10) {
+      await jest.advanceTimersByTimeAsync(10_000);
+      progress();
+    }
+    expect(jest.mocked(File.downloadFileAsync).mock.calls[0][2]?.signal?.aborted).toBe(false);
+
+    await jest.advanceTimersByTimeAsync(10_000);
+    await expect(result).resolves.toEqual([]);
+  });
 });
 
 it('removes the photos of earlier days, but not the ones a draft of yesterday may still need', async () => {

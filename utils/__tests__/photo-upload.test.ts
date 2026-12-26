@@ -1,4 +1,6 @@
-import { uploadToStorage } from '../photo-upload';
+import { ImageManipulator } from 'expo-image-manipulator';
+
+import { saveSmallerJpeg, uploadToStorage } from '../photo-upload';
 
 const mockUpload = jest.fn();
 const mockRemove = jest.fn(async (_paths: string[]) => ({ error: null }));
@@ -13,7 +15,10 @@ jest.mock('@/services/auth', () => ({
     },
   },
 }));
-jest.mock('expo-image-manipulator', () => ({}));
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: { manipulate: jest.fn() },
+}));
 jest.mock('expo-file-system', () => ({
   Paths: { cache: { uri: 'file://cache' } },
   File: class {
@@ -100,4 +105,44 @@ it('deletes nothing when every attempt was refused', async () => {
   await uploading;
   expect(mockUpload).toHaveBeenCalledTimes(4);
   expect(mockRemove).not.toHaveBeenCalled();
+});
+
+describe('a smaller JPEG copy', () => {
+  const resize = jest.fn();
+  const saveAsync = jest.fn(async () => ({ uri: 'file://cache/copy.jpg' }));
+  const photoOf = (width: number, height: number) => {
+    const context = {
+      resize: (size: object) => {
+        resize(size);
+        return context;
+      },
+      renderAsync: async () => ({ width, height, saveAsync }),
+    };
+    jest.mocked(ImageManipulator.manipulate).mockReturnValue(context as never);
+  };
+  beforeEach(() => {
+    resize.mockClear();
+    saveAsync.mockClear();
+  });
+
+  it.each([
+    ['wide', 4032, 3024, { width: 1600 }],
+    ['tall', 3024, 4032, { height: 1600 }],
+  ])('limits the longer side of a %s photo', async (_shape, width, height, size) => {
+    photoOf(width, height);
+    await saveSmallerJpeg('file://a.heic', { maxSide: 1600, quality: 0.8 });
+
+    expect(resize.mock.calls).toEqual([[size]]);
+    expect(saveAsync).toHaveBeenCalledWith({ base64: false, compress: 0.8, format: 'jpeg' });
+  });
+
+  it('never enlarges a photo, and still saves it as a JPEG', async () => {
+    photoOf(1600, 1200);
+    await expect(saveSmallerJpeg('file://a.png', { maxSide: 1600, quality: 0.8 })).resolves.toEqual({
+      uri: 'file://cache/copy.jpg',
+    });
+
+    expect(resize).not.toHaveBeenCalled();
+    expect(saveAsync).toHaveBeenCalledWith({ base64: false, compress: 0.8, format: 'jpeg' });
+  });
 });

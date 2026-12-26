@@ -240,9 +240,16 @@ export const Localization = {
     sentSuccess: 'Mulțumim! Emailul a fost numărat.',
     sentNotCounted: 'Mulțumim! Pentru aceeași problemă numărăm cel mult un email pe oră.',
     openFailed: 'Nu s-a putut deschide aplicația de email',
-    photosFailed:
-      'Fotografiile nu au putut fi pregătite pentru email. Verifică conexiunea la internet și încearcă din nou.',
-    preparingPhotos: 'Se pregătesc fotografiile…',
+    sendFailed: 'Emailul nu a putut fi trimis. Încearcă din nou.',
+    photosFailed: 'Fotografiile nu au putut fi pregătite pentru email. Încearcă din nou.',
+    photosMissing: (ready: number, wanted: number) =>
+      `${
+        ready === 1
+          ? `Doar o fotografie din ${wanted} a putut fi pregătită.`
+          : `Doar ${ready} din ${wanted} fotografii au putut fi pregătite.`
+      } Poți trimite emailul așa sau poți încerca din nou mai târziu.`,
+    sendWithFewerPhotos: 'Trimite așa',
+    preparingPhotos: 'Se pregătesc fotografiile...',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
     defaultApp: 'Aplicația de email implicită',
@@ -271,6 +278,8 @@ export const Localization = {
       authorityFallback: 'Autoritate',
       defaultDesiredOutcome:
         'Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.',
+      /** The name the authority sees. Its ending tells the mail app that it is a JPEG. */
+      photoFileName: (position: number) => `fotografie-${position}.jpg`,
       photosAttached: (count: number) =>
         count === 1
           ? 'Atașez o fotografie care documentează problema.'
