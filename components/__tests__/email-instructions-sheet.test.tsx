@@ -3,6 +3,14 @@ import { createRef, useImperativeHandle, type ReactNode, type Ref } from 'react'
 
 import { EmailInstructionsSheet, type EmailInstructionsSheetRef } from '@/components/email-instructions-sheet';
 import { Localization } from '@/constants/localization';
+import { countPhotosInGallery, GalleryPermissionError, savePhotosToGallery } from '@/utils/gallery-photos';
+import { Linking } from 'react-native';
+
+jest.mock('@/utils/gallery-photos', () => ({
+  GalleryPermissionError: class extends Error {},
+  countPhotosInGallery: jest.fn(),
+  savePhotosToGallery: jest.fn(),
+}));
 
 type SheetProps = { ref: Ref<object>; onClose?: () => void; onClosing?: () => void; children: ReactNode };
 const mockSheet = { close: () => undefined as void, startClosing: () => undefined as void };
@@ -18,13 +26,20 @@ jest.mock('@/components/ui/bottom-sheet', () => ({
 }));
 const mockUseHandle = useImperativeHandle;
 
-const open = async (ready?: Promise<unknown>) => {
-  const sheet = createRef<EmailInstructionsSheetRef>();
+type Options = Parameters<EmailInstructionsSheetRef['open']>[1];
+const sheet = createRef<EmailInstructionsSheetRef>();
+const openWith = async (options?: Options) => {
   const onContinue = jest.fn();
-  await render(<EmailInstructionsSheet ref={sheet} />);
-  await act(() => sheet.current?.open(onContinue, ready));
+  if (!sheet.current) await render(<EmailInstructionsSheet ref={sheet} />);
+  await act(async () => sheet.current?.open(onContinue, options));
   return onContinue;
 };
+const open = (ready?: Promise<unknown>) => openWith(ready && { ready });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(countPhotosInGallery).mockResolvedValue(0);
+});
 const pressContinue = () =>
   fireEvent.press(screen.getByRole('button', { name: Localization.email.instructionsContinue }));
 
@@ -102,5 +117,129 @@ describe('while the photos are being fetched', () => {
     await pressContinue();
     await act(async () => undefined);
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('for a mail app that takes no photos from Civiti', () => {
+  const text = Localization.email;
+  const photo = (id: string) => ({ id, url: `https://x/${id}.jpg`, description: null, isPrimary: false, createdAt: '' });
+  const photos = [photo('p1'), photo('p2'), photo('p3')];
+  const saveButton = () => screen.getByRole('button', { name: text.savePhotos(3) });
+
+  it('says nothing about photos when there are none to save', async () => {
+    await openWith({ photosToSave: [] });
+
+    expect(screen.queryByText(text.manualPhotos(1))).toBeNull();
+    expect(screen.queryByText(text.manualPhotos(3))).toBeNull();
+    expect(countPhotosInGallery).not.toHaveBeenCalled();
+  });
+
+  it('puts the photos in the gallery at one tap, and says so', async () => {
+    jest.mocked(savePhotosToGallery).mockResolvedValue(3);
+    const onContinue = await openWith({ photosToSave: photos });
+    expect(screen.getByText(text.manualPhotos(3))).toBeTruthy();
+
+    await fireEvent.press(saveButton());
+    await act(async () => undefined);
+
+    expect(savePhotosToGallery).toHaveBeenCalledWith(photos, { again: false });
+    expect(screen.getByText(text.photosInGallery(3))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: text.savePhotos(3) })).toBeNull();
+    // Saving opens no email by itself.
+    expect(onContinue).not.toHaveBeenCalled();
+
+    await pressContinue();
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the person go on without saving', async () => {
+    const onContinue = await openWith({ photosToSave: photos });
+    await pressContinue();
+
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(savePhotosToGallery).not.toHaveBeenCalled();
+  });
+
+  it('shows that it is saving, and takes no second tap meanwhile', async () => {
+    let finish = (_count: number) => undefined as void;
+    jest.mocked(savePhotosToGallery).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await openWith({ photosToSave: photos });
+
+    await fireEvent.press(saveButton());
+    expect(saveButton()).toBeDisabled();
+
+    await act(async () => finish(3));
+    expect(screen.getByText(text.photosInGallery(3))).toBeTruthy();
+  });
+
+  it('knows the photos that are there from the petition to another authority', async () => {
+    jest.mocked(countPhotosInGallery).mockResolvedValue(3);
+    jest.mocked(savePhotosToGallery).mockResolvedValue(3);
+    await openWith({ photosToSave: photos });
+
+    expect(screen.getByText(text.photosInGallery(3))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: text.savePhotos(3) })).toBeNull();
+
+    // They may have been deleted since.
+    await fireEvent.press(screen.getByRole('button', { name: text.saveAgain }));
+    await act(async () => undefined);
+    expect(savePhotosToGallery).toHaveBeenCalledWith(photos, { again: true });
+  });
+
+  it('says how many are there when only some could be saved, and offers the rest again', async () => {
+    jest.mocked(savePhotosToGallery).mockResolvedValue(2);
+    await openWith({ photosToSave: photos });
+
+    await fireEvent.press(saveButton());
+    await act(async () => undefined);
+
+    expect(screen.getByText(text.photosPartlyInGallery(2, 3))).toBeTruthy();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it.each([
+    ['none could be saved', () => jest.mocked(savePhotosToGallery).mockResolvedValue(0)],
+    ['saving broke', () => jest.mocked(savePhotosToGallery).mockRejectedValue(new Error('disk full'))],
+  ])('says so when %s, and offers to try again', async (_case, arrange) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    arrange();
+    await openWith({ photosToSave: photos });
+
+    await fireEvent.press(saveButton());
+    await act(async () => undefined);
+
+    expect(screen.getByText(text.saveFailed)).toBeTruthy();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('sends the person to Settings when Civiti may not add photos', async () => {
+    const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    jest.mocked(savePhotosToGallery).mockRejectedValue(new GalleryPermissionError());
+    const onContinue = await openWith({ photosToSave: photos });
+
+    await fireEvent.press(saveButton());
+    await act(async () => undefined);
+    expect(screen.getByText(text.savePermissionDenied)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: Localization.newIssue.openSettings }));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+
+    // The email can still be opened, with the photos attached in another way.
+    await pressContinue();
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts clean for the photos of another report', async () => {
+    jest.mocked(savePhotosToGallery).mockResolvedValue(3);
+    await openWith({ photosToSave: photos });
+    await fireEvent.press(saveButton());
+    await act(async () => undefined);
+    expect(screen.getByText(text.photosInGallery(3))).toBeTruthy();
+
+    await openWith({ photosToSave: [photo('other')] });
+
+    expect(screen.queryByText(text.photosInGallery(3))).toBeNull();
+    expect(screen.getByRole('button', { name: text.savePhotos(1) })).toBeEnabled();
+    expect(screen.getByText(text.manualPhotos(1))).toBeTruthy();
   });
 });

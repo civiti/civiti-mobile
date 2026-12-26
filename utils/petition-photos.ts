@@ -115,17 +115,20 @@ async function mapAFewAtOnce<Item, Result>(
 }
 
 /**
- * Keeps a small JPEG copy of each photo on the phone, to attach to the petition.
+ * Keeps a small JPEG copy of each photo on the phone, without metadata, to attach to the
+ * petition or to save to the gallery.
  *
- * Resolves to the files that are ready, in the order of the photos. A photo that could
- * not be prepared is left out; see `isEnoughToSend`. Its number stays free, because the
- * name of a file is also how the next petition finds it.
+ * Resolves to one entry for each photo, in their order: the file, or null for a photo that
+ * could not be prepared.
  */
-export async function preparePetitionPhotos(photos: readonly IssuePhotoResponse[]): Promise<string[]> {
+export async function preparePetitionPhotoFiles(
+  photos: readonly IssuePhotoResponse[],
+): Promise<(string | null)[]> {
+  if (photos.length === 0) return [];
   const today = Math.floor(Date.now() / DAY_MS);
   removeOldPhotos(today);
 
-  const results = await mapAFewAtOnce(photos, async ({ id, url }, index) => {
+  return mapAFewAtOnce(photos, async ({ id, url }, index) => {
     if (!url) return null;
     const folder = new Directory(getRoot(), String(today), encodeURIComponent(id));
     const attachment = new File(folder, Localization.email.petition.photoFileName(index + 1));
@@ -142,5 +145,14 @@ export async function preparePetitionPhotos(photos: readonly IssuePhotoResponse[
       return null;
     }
   });
-  return results.filter((uri) => uri !== null);
+}
+
+/**
+ * The files of the photos that are ready, in the order of the photos. A photo that could
+ * not be prepared is left out; see `isEnoughToSend`. Its number stays free, because the
+ * name of a file is also how the next petition finds it.
+ */
+export async function preparePetitionPhotos(photos: readonly IssuePhotoResponse[]): Promise<string[]> {
+  const files = await preparePetitionPhotoFiles(photos);
+  return files.filter((uri) => uri !== null);
 }

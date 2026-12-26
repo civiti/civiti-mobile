@@ -44,11 +44,22 @@ import { useAuth } from '@/store/auth-context';
 import type { CommentResponse } from '@/types/comments';
 import type { ReportReason } from '@/types/reports';
 import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
-import { composeEmail, EmailSendError } from '@/utils/compose-email';
+import {
+  chooseMailRoute,
+  ComposerUnavailableError,
+  EmailSendError,
+  openEmail,
+} from '@/utils/compose-email';
 import { getErrorMessage } from '@/utils/error-message';
 import { getIssueUrl } from '@/utils/issue-url';
 import { formatTimeAgo } from '@/utils/format-time-ago';
-import { PetitionPhotosError, preparePetition, type Petition } from '@/utils/prepare-petition';
+import { canSaveToGallery } from '@/utils/gallery-photos';
+import {
+  getPetitionPhotos,
+  PetitionPhotosError,
+  preparePetition,
+  type Petition,
+} from '@/utils/prepare-petition';
 
 const NOOP = () => {};
 
@@ -683,42 +694,64 @@ export default function IssueDetailScreen() {
         return;
       }
       requireAuth(() => {
-        // The photos are fetched while the person reads the instructions.
-        const petition = preparePetition({ authority, issue });
-        // Its failure is shown after the instructions, or not at all if the person gives up there.
-        petition.catch(() => undefined);
+        const photos = getPetitionPhotos(issue);
         const showFailure = (err: unknown) => {
           console.warn('[email] The petition for issue', issue.id, 'was not opened or not sent:', err);
           if (err instanceof PetitionPhotosError) Alert.alert(Localization.email.photosFailed);
           else if (err instanceof EmailSendError) Alert.alert(Localization.email.sendFailed);
           else Alert.alert(Localization.email.openFailed);
         };
-        const openEmail = ({ email, attachments }: Petition) =>
-          composeEmail(email, attachments)
-            .then((outcome) => {
-              if (outcome === 'sent') trackEmailSent();
-              else if (outcome === 'returned') askIfEmailSent();
-              else emailFlowActiveRef.current = outcome === 'left-app';
-            })
-            .catch(showFailure);
 
-        emailInstructionsRef.current?.open(() => {
-          petition
-            .then((ready) => {
-              if (ready.missingPhotos === 0) return openEmail(ready);
-              // The text of the email counts only the photos that are attached, so it stays true.
-              const attached = ready.attachments.length;
-              Alert.alert(
-                Localization.email.photosMissing(attached, attached + ready.missingPhotos),
-                undefined,
-                [
-                  { text: Localization.actions.cancel, style: 'cancel' },
-                  { text: Localization.email.sendWithFewerPhotos, onPress: () => openEmail(ready) },
-                ],
+        // The way comes first: what the instructions say about the photos depends on it.
+        const start = (composer: boolean) => {
+          chooseMailRoute({ files: photos.length > 0, composer })
+            .then((route) => {
+              if (!route) return;
+
+              // On the way that takes files, the photos are fetched while the person reads.
+              const petition = preparePetition({ authority, issue, route });
+              // Its failure is shown after the instructions, or not at all if the person gives up there.
+              petition.catch(() => undefined);
+
+              const open = ({ email, attachments }: Petition) =>
+                openEmail(route, email, attachments)
+                  .then((outcome) => {
+                    if (outcome === 'sent') trackEmailSent();
+                    else if (outcome === 'returned') askIfEmailSent();
+                    else emailFlowActiveRef.current = outcome === 'left-app';
+                  })
+                  .catch((err) => {
+                    // The phone promised the mail sheet and it did not come: go on by hand.
+                    if (err instanceof ComposerUnavailableError && composer) start(false);
+                    else showFailure(err);
+                  });
+
+              emailInstructionsRef.current?.open(
+                () => {
+                  petition
+                    .then((ready) => {
+                      if (ready.missingPhotos === 0) return open(ready);
+                      // The text of the email counts only the photos that are attached, so it stays true.
+                      const attached = ready.attachments.length;
+                      Alert.alert(
+                        Localization.email.photosMissing(attached, attached + ready.missingPhotos),
+                        undefined,
+                        [
+                          { text: Localization.actions.cancel, style: 'cancel' },
+                          { text: Localization.email.sendWithFewerPhotos, onPress: () => open(ready) },
+                        ],
+                      );
+                    })
+                    .catch(showFailure);
+                },
+                route.kind === 'composer'
+                  ? { ready: petition }
+                  : { photosToSave: canSaveToGallery() ? photos : [] },
               );
             })
             .catch(showFailure);
-        }, petition);
+        };
+        start(true);
       });
     },
     [issue, requireAuth, trackEmailSent, askIfEmailSent],

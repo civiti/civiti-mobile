@@ -13,7 +13,7 @@ export type Email = {
 export type ComposeOutcome =
   /** The mail sheet of iOS says the email is on its way. */
   | 'sent'
-  /** The person gave up, or kept the email as a draft. */
+  /** The person kept the email as a draft, or closed it. */
   | 'not-sent'
   /** A mail app is open. Whether the email was sent can only be asked when the person is back. */
   | 'left-app'
@@ -25,8 +25,15 @@ export class EmailSendError extends Error {
   name = 'EmailSendError';
 }
 
+/** The phone said it can attach files, and then the mail sheet did not open. */
+export class ComposerUnavailableError extends Error {
+  name = 'ComposerUnavailableError';
+}
+
 /** What the mail sheet of iOS answers once it has been on screen and the email did not leave. */
 const SEND_FAILURE_CODES = ['ERR_SENDING_FAILED', 'ERR_UNKNOWN_RESULT'];
+/** And what it answers when it cannot come on screen at all. */
+const COMPOSER_UNAVAILABLE_CODE = 'ERR_CANNOT_SEND_MAIL';
 
 type MailApp = {
   label: string;
@@ -55,13 +62,16 @@ export function buildMailtoUrl({ to, subject, body }: Email): string {
   return `mailto:${recipient}?${buildQuery({ subject, body })}`;
 }
 
+/** Whatever app the phone opens for an email address. */
+const DEFAULT_MAIL_APP: MailApp = {
+  label: Localization.email.defaultApp,
+  probe: 'mailto:',
+  buildUrl: buildMailtoUrl,
+};
+
 /** Only apps that accept a recipient, a subject and a body in their link. */
 export const IOS_MAIL_APPS: readonly MailApp[] = [
-  {
-    label: Localization.email.defaultApp,
-    probe: 'mailto:',
-    buildUrl: buildMailtoUrl,
-  },
+  DEFAULT_MAIL_APP,
   {
     label: 'Gmail',
     probe: 'googlegmail://',
@@ -101,22 +111,15 @@ export const IOS_MAIL_APPS: readonly MailApp[] = [
   },
 ];
 
-function chooseApp(apps: readonly MailApp[]): Promise<MailApp | null> {
-  return new Promise((resolve) => {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: Localization.email.chooseApp,
-        options: [...apps.map((app) => app.label), Localization.actions.cancel],
-        cancelButtonIndex: apps.length,
-      },
-      (index) => resolve(apps[index] ?? null),
-    );
-  });
-}
+/**
+ * How the email reaches a mail app.
+ * - `composer`: the mail sheet of iOS, or on Android the mail app the person picks. It takes files.
+ * - `link`: a link that opens a mail app. It carries only the recipient, the subject and the text.
+ */
+export type MailRoute = { kind: 'composer' } | { kind: 'link'; app: MailApp };
 
 /**
- * Whether this phone can open an email with files attached. A link to a mail app, which is
- * all that `openMailApp` has, carries only the recipient, the subject and the text.
+ * Whether this phone can open an email with files attached.
  *
  * On iOS only the mail sheet of the system takes files, and it exists only for someone who
  * has an account in Apple's Mail app. On the web the composer says yes and drops the files.
@@ -126,32 +129,64 @@ export async function canAttachFiles(): Promise<boolean> {
   return MailComposer.isAvailableAsync().catch(() => false);
 }
 
+function chooseRoute(routes: readonly MailRoute[]): Promise<MailRoute | null> {
+  const withFiles = routes.some((route) => route.kind === 'composer');
+  return new Promise((resolve) => {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: Localization.email.chooseApp,
+        // Said once, so that nobody picks an app without knowing what it costs them.
+        message: withFiles ? Localization.email.chooseAppPhotosNote : undefined,
+        options: [
+          ...routes.map((route) =>
+            route.kind === 'composer' ? Localization.email.mailWithPhotos : route.app.label,
+          ),
+          Localization.actions.cancel,
+        ],
+        cancelButtonIndex: routes.length,
+      },
+      (index) => resolve(routes[index] ?? null),
+    );
+  });
+}
+
 /**
- * Opens a mail app through a link. On iOS the user chooses when several are installed;
- * Android offers its own choice.
+ * Finds how the email can be opened, and asks the person when there are several ways.
+ * It comes before the instructions, because what the person has to do with the photos
+ * depends on it.
+ *
+ * `files`: the email has files to carry. `composer: false` leaves out the way that takes
+ * files, for a phone that offered it and then could not open it.
+ *
+ * Resolves to null when the person cancels, and rejects when no app can open an email.
  */
-async function openMailApp(email: Email): Promise<ComposeOutcome> {
+export async function chooseMailRoute({
+  files,
+  composer = true,
+}: {
+  files: boolean;
+  composer?: boolean;
+}): Promise<MailRoute | null> {
+  const takesFiles = files && composer && (await canAttachFiles());
+
+  // Android offers its own choice of mail apps, on both ways.
   if (Platform.OS !== 'ios') {
-    await Linking.openURL(buildMailtoUrl(email));
-    return 'left-app';
+    return takesFiles ? { kind: 'composer' } : { kind: 'link', app: DEFAULT_MAIL_APP };
   }
 
   const installed = await Promise.all(
     IOS_MAIL_APPS.map((app) => Linking.canOpenURL(app.probe).catch(() => false)),
   );
-  const available = IOS_MAIL_APPS.filter((_, index) => installed[index]);
-  if (available.length === 0) {
-    throw new Error('No mail app available');
-  }
+  const routes: MailRoute[] = IOS_MAIL_APPS.filter((_, index) => installed[index])
+    // Beside the mail sheet, "the default app" would mostly be Mail again, without the photos.
+    .filter((app) => !(takesFiles && app === DEFAULT_MAIL_APP))
+    .map((app) => ({ kind: 'link', app }));
+  if (takesFiles) routes.unshift({ kind: 'composer' });
 
-  const app = available.length === 1 ? available[0] : await chooseApp(available);
-  if (!app) return 'not-sent';
-
-  await Linking.openURL(app.buildUrl(email));
-  return 'left-app';
+  if (routes.length === 0) throw new Error('No mail app available');
+  return routes.length === 1 ? routes[0] : chooseRoute(routes);
 }
 
-/** Opens the email with files attached. Call it only when `canAttachFiles` said yes. */
 async function openWithAttachments(email: Email, attachments: readonly string[]): Promise<ComposeOutcome> {
   const { status } = await MailComposer.composeAsync({
     recipients: [email.to],
@@ -159,7 +194,9 @@ async function openWithAttachments(email: Email, attachments: readonly string[])
     body: email.body,
     attachments: [...attachments],
   }).catch((err: { code?: string; message?: string }) => {
-    throw SEND_FAILURE_CODES.includes(err?.code ?? '') ? new EmailSendError(err.message) : err;
+    if (SEND_FAILURE_CODES.includes(err?.code ?? '')) throw new EmailSendError(err.message);
+    if (err?.code === COMPOSER_UNAVAILABLE_CODE) throw new ComposerUnavailableError(err.message);
+    throw err;
   });
   // Android answers "sent" whatever the person did in the mail app.
   if (Platform.OS === 'android') return 'returned';
@@ -167,14 +204,18 @@ async function openWithAttachments(email: Email, attachments: readonly string[])
 }
 
 /**
- * Puts the email in front of the person, filled in. With `attachments` (files on the phone)
- * it opens where files can be attached; without, in a mail app, through a link.
+ * Puts the email in front of the person, filled in, on the way that `chooseMailRoute` gave.
+ * `attachments` are files on the phone; a link leaves them behind.
  *
- * Rejects when no app can open it, and with an `EmailSendError` when sending failed.
+ * Rejects when the app cannot be opened, with an `EmailSendError` when sending failed, and
+ * with a `ComposerUnavailableError` when the mail sheet was promised and did not come.
  */
-export function composeEmail(
+export async function openEmail(
+  route: MailRoute,
   email: Email,
   attachments: readonly string[] = [],
 ): Promise<ComposeOutcome> {
-  return attachments.length > 0 ? openWithAttachments(email, attachments) : openMailApp(email);
+  if (route.kind === 'composer') return openWithAttachments(email, attachments);
+  await Linking.openURL(route.app.buildUrl(email));
+  return 'left-app';
 }

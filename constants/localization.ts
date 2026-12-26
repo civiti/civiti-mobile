@@ -252,6 +252,9 @@ export const Localization = {
     preparingPhotos: 'Se pregătesc fotografiile...',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
+    chooseAppPhotosNote:
+      'Doar aplicația Mail primește fotografiile automat. În celelalte le atașezi tu, din galerie.',
+    mailWithPhotos: 'Mail (cu fotografiile atașate)',
     defaultApp: 'Aplicația de email implicită',
     instructionsTitle: 'Instrucțiuni importante',
     instructionsBody:
@@ -264,6 +267,23 @@ export const Localization = {
     instructionsNote:
       'Conform O.G. 27/2002, petiția trebuie să conțină numele și adresa ta pentru a fi luată în considerare.',
     instructionsContinue: 'Am înțeles, deschide emailul',
+    // Where the mail app takes no files from Civiti, the person attaches the photos by hand.
+    manualPhotos: (count: number) =>
+      count === 1
+        ? 'Aplicația ta de email nu poate primi fotografia direct din Civiti. Salveaz-o în galerie, apoi atașeaz-o la email înainte să-l trimiți.'
+        : 'Aplicația ta de email nu poate primi fotografiile direct din Civiti. Salvează-le în galerie, apoi atașează-le la email înainte să-l trimiți.',
+    savePhotos: (count: number) =>
+      count === 1 ? 'Salvează fotografia în galerie' : `Salvează cele ${count} fotografii în galerie`,
+    photosInGallery: (count: number) =>
+      count === 1 ? 'Fotografia este în galeria ta.' : `Cele ${count} fotografii sunt în galeria ta.`,
+    photosPartlyInGallery: (saved: number, count: number) =>
+      saved === 1
+        ? `Doar o fotografie din ${count} este în galeria ta.`
+        : `Doar ${saved} din ${count} fotografii sunt în galeria ta.`,
+    saveAgain: 'Salvează din nou',
+    saveFailed: 'Fotografiile nu au putut fi salvate. Încearcă din nou.',
+    savePermissionDenied:
+      'Civiti nu are voie să adauge fotografii în galerie. Poți permite asta din Setări.',
     // Petition template (O.G. 27/2002), the same as on the website except for the photos:
     // the website asks people to attach them, the app attaches them where the phone allows it.
     petition: {

@@ -1,7 +1,7 @@
-import type { IssueAuthorityResponse, IssueDetailResponse } from '@/types/issues';
+import type { IssueAuthorityResponse, IssueDetailResponse, IssuePhotoResponse } from '@/types/issues';
 
 import { buildEmailParts } from './build-mailto';
-import { canAttachFiles, type Email } from './compose-email';
+import type { Email, MailRoute } from './compose-email';
 import { isEnoughToSend, preparePetitionPhotos } from './petition-photos';
 
 /** Too few of the report's photos could be made ready to attach. */
@@ -11,34 +11,40 @@ export class PetitionPhotosError extends Error {
 
 export type Petition = {
   email: Email;
-  /** Photos of the report as files on the phone. Empty where the phone cannot attach files. */
+  /** Photos of the report as files on the phone. Empty on a way that carries no files. */
   attachments: string[];
-  /** How many photos the phone could have attached and are not there, so that the person is told. */
+  /** How many photos should have been attached and are not there, so that the person is told. */
   missingPhotos: number;
 };
 
+/** The photos of a report that have an address, which are the ones an email can carry. */
+export function getPetitionPhotos(issue: IssueDetailResponse): IssuePhotoResponse[] {
+  return (issue.photos ?? []).filter((photo) => photo.url);
+}
+
 /**
- * Writes the petition and, where the phone can attach files, gets the photos of the report
- * ready. The text says how many photos are attached, so it is written after them.
+ * Writes the petition and, on the way that carries files, gets the photos of the report
+ * ready. The text names only photos that the app attaches itself, so it is written after them.
  */
 export async function preparePetition({
   authority,
   issue,
+  route,
 }: {
   authority: IssueAuthorityResponse;
   issue: IssueDetailResponse;
+  route: MailRoute;
 }): Promise<Petition> {
-  const photos = (issue.photos ?? []).filter((photo) => photo.url);
-  const canAttach = photos.length > 0 && (await canAttachFiles());
-  const attachments = canAttach ? await preparePetitionPhotos(photos) : [];
+  const photos = route.kind === 'composer' ? getPetitionPhotos(issue) : [];
+  const attachments = await preparePetitionPhotos(photos);
 
-  if (canAttach && !isEnoughToSend(attachments.length, photos.length)) {
+  if (!isEnoughToSend(attachments.length, photos.length)) {
     throw new PetitionPhotosError(`${attachments.length} of ${photos.length} photos are ready`);
   }
 
   return {
     email: buildEmailParts({ authority, issue, attachedPhotos: attachments.length }),
     attachments,
-    missingPhotos: canAttach ? photos.length - attachments.length : 0,
+    missingPhotos: photos.length - attachments.length,
   };
 }

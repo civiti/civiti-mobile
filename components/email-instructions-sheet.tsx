@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -11,15 +11,34 @@ import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
 import { useAnnouncement } from '@/hooks/use-announcement';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import type { IssuePhotoResponse } from '@/types/issues';
+import {
+  countPhotosInGallery,
+  GalleryPermissionError,
+  savePhotosToGallery,
+} from '@/utils/gallery-photos';
 
-export type EmailInstructionsSheetRef = {
+type OpenOptions = {
   /**
-   * `ready` is work that started when the sheet opened, such as getting the photos. The
+   * Work that started when the sheet opened, such as getting the photos to attach. The
    * button waits for it, however it ends, so that nothing is left on screen without a sign.
    */
-  open: (onContinue: () => void, ready?: Promise<unknown>) => void;
+  ready?: Promise<unknown>;
+  /**
+   * Photos that the chosen mail app cannot take from Civiti. The sheet offers to put them
+   * in the gallery, from where the person attaches them by hand.
+   */
+  photosToSave?: readonly IssuePhotoResponse[];
+};
+
+export type EmailInstructionsSheetRef = {
+  open: (onContinue: () => void, options?: OpenOptions) => void;
   close: () => void;
 };
+
+type SaveProblem = 'failed' | 'denied' | null;
+
+const NO_PHOTOS: readonly IssuePhotoResponse[] = [];
 
 export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
   function EmailInstructionsSheet(_props, ref) {
@@ -29,23 +48,71 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
     const readyRef = useRef<Promise<unknown> | null>(null);
     /** Changes each time the sheet opens or closes, so that an old wait opens no email. */
     const visitRef = useRef(0);
+    /** Changes each time the sheet opens, so that an answer about other photos is dropped. */
+    const openingRef = useRef(0);
     const [isWaiting, setIsWaiting] = useState(false);
-    useAnnouncement(isWaiting ? Localization.email.preparingPhotos : null);
+
+    const [photosToSave, setPhotosToSave] = useState(NO_PHOTOS);
+    const [inGallery, setInGallery] = useState(0);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveProblem, setSaveProblem] = useState<SaveProblem>(null);
+    const [hasTriedToSave, setHasTriedToSave] = useState(false);
+
     const textSecondary = useThemeColor({}, 'textSecondary');
+    const errorColor = useThemeColor({}, 'error');
 
     useImperativeHandle(ref, () => ({
-      open: (onContinue: () => void, ready?: Promise<unknown>) => {
+      open: (onContinue: () => void, { ready, photosToSave: photos = NO_PHOTOS }: OpenOptions = {}) => {
         onContinueRef.current = onContinue;
         readyRef.current = ready ?? null;
         pendingContinueRef.current = false;
         visitRef.current += 1;
         setIsWaiting(false);
+
+        const opening = (openingRef.current += 1);
+        setHasTriedToSave(false);
+        setPhotosToSave(photos);
+        setInGallery(0);
+        setIsSaving(false);
+        setSaveProblem(null);
+        if (photos.length > 0) {
+          void countPhotosInGallery(photos).then((count) => {
+            if (opening === openingRef.current) setInGallery(count);
+          });
+        }
+
         sheetRef.current?.snapToIndex(0);
       },
       close: () => {
         sheetRef.current?.close();
       },
     }));
+
+    const handleSave = useCallback(
+      (again: boolean) => {
+        const opening = openingRef.current;
+        setHasTriedToSave(true);
+        setIsSaving(true);
+        setSaveProblem(null);
+        savePhotosToGallery(photosToSave, { again })
+          .then((count) => {
+            if (opening !== openingRef.current) return;
+            setInGallery(count);
+            if (count === 0) setSaveProblem('failed');
+          })
+          .catch((err) => {
+            if (opening !== openingRef.current) return;
+            if (!(err instanceof GalleryPermissionError)) {
+              console.warn('[email] Saving the photos to the gallery failed:', err);
+            }
+            setSaveProblem(err instanceof GalleryPermissionError ? 'denied' : 'failed');
+          })
+          .finally(() => {
+            if (opening === openingRef.current) setIsSaving(false);
+          });
+      },
+      [photosToSave],
+    );
 
     const handleContinue = useCallback(() => {
       const closeAndContinue = () => {
@@ -85,6 +152,28 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
       }
     }, []);
 
+    const count = photosToSave.length;
+    const allInGallery = count > 0 && inGallery >= count;
+    const saveStatus =
+      saveProblem === 'denied'
+        ? Localization.email.savePermissionDenied
+        : saveProblem === 'failed'
+          ? Localization.email.saveFailed
+          : allInGallery
+            ? Localization.email.photosInGallery(count)
+            : // Before the first try, some photos may be there from the petition to another authority.
+              inGallery > 0 && !isSaving
+              ? Localization.email.photosPartlyInGallery(inGallery, count)
+              : null;
+    // What VoiceOver has to hear without being asked: the wait, and how the saving ended.
+    useAnnouncement(
+      isWaiting
+        ? Localization.email.preparingPhotos
+        : hasTriedToSave && !isSaving
+          ? saveStatus
+          : null,
+    );
+
     return (
       <ThemedBottomSheet ref={sheetRef} onClose={handleClose} onClosing={handleClosing}>
         <ThemedText type="h3">{Localization.email.instructionsTitle}</ThemedText>
@@ -102,6 +191,47 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
         <ThemedText type="caption" style={{ color: textSecondary }}>
           {Localization.email.instructionsNote}
         </ThemedText>
+
+        {count > 0 ? (
+          <View style={styles.photos}>
+            <ThemedText type="body">{Localization.email.manualPhotos(count)}</ThemedText>
+
+            {saveStatus ? (
+              <ThemedText
+                type="caption"
+                accessibilityLiveRegion="polite"
+                style={{ color: saveProblem ? errorColor : textSecondary }}
+              >
+                {saveStatus}
+              </ThemedText>
+            ) : null}
+
+            {saveProblem === 'denied' ? (
+              <Button
+                title={Localization.newIssue.openSettings}
+                variant="secondary"
+                onPress={() => void Linking.openSettings()}
+                style={styles.button}
+              />
+            ) : allInGallery ? (
+              <Button
+                title={Localization.email.saveAgain}
+                variant="ghost"
+                size="small"
+                isLoading={isSaving}
+                onPress={() => handleSave(true)}
+              />
+            ) : (
+              <Button
+                title={Localization.email.savePhotos(count)}
+                variant="secondary"
+                isLoading={isSaving}
+                onPress={() => handleSave(false)}
+                style={styles.button}
+              />
+            )}
+          </View>
+        ) : null}
 
         <Button
           title={Localization.email.instructionsContinue}
@@ -128,6 +258,10 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
 const styles = StyleSheet.create({
   placeholders: {
     gap: Spacing.xs,
+  },
+  photos: {
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
   },
   button: {
     width: '100%',
