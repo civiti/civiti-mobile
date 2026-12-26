@@ -157,6 +157,16 @@ it('keeps the place of a photo that could not be prepared', async () => {
   await expect(preparePetitionPhotoFiles([])).resolves.toEqual([]);
 });
 
+it('fetches only the photos that are wanted, and keeps the names of the others free', async () => {
+  const files = await preparePetitionPhotoFiles(
+    [photo('p1'), photo('p2'), photo('p3')],
+    ({ id }) => id !== 'p2',
+  );
+
+  expect(files).toEqual([`${root}/${TODAY}/p1/fotografie-1.jpg`, null, `${root}/${TODAY}/p3/fotografie-3.jpg`]);
+  expect(File.downloadFileAsync).toHaveBeenCalledTimes(2);
+});
+
 it('reads a photo whose address has no ending as a JPEG', async () => {
   await preparePetitionPhotos([photo('p1', 'https://cdn.example/photo?id=7')]);
   expect((jest.mocked(File.downloadFileAsync).mock.calls[0][1] as File).uri).toBe(`${root}/${TODAY}/p1/original.jpg`);

@@ -15,6 +15,7 @@ import type { IssuePhotoResponse } from '@/types/issues';
 import {
   countPhotosInGallery,
   GalleryPermissionError,
+  getRunningSave,
   savePhotosToGallery,
 } from '@/utils/gallery-photos';
 
@@ -73,12 +74,22 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
         setHasTriedToSave(false);
         setPhotosToSave(photos);
         setInGallery(0);
-        setIsSaving(false);
         setSaveProblem(null);
-        if (photos.length > 0) {
-          void countPhotosInGallery(photos).then((count) => {
-            if (opening === openingRef.current) setInGallery(count);
+        const showCount = async () => {
+          if (photos.length === 0) return;
+          const count = await countPhotosInGallery(photos);
+          if (opening === openingRef.current) setInGallery(count);
+        };
+        // A save from an earlier opening may still run. The email waits for it as for its own,
+        // and what it saved is counted when it ends.
+        const runningSave = getRunningSave();
+        setIsSaving(runningSave !== null);
+        if (runningSave) {
+          void runningSave.then(showCount).then(() => {
+            if (opening === openingRef.current) setIsSaving(false);
           });
+        } else {
+          void showCount();
         }
 
         sheetRef.current?.snapToIndex(0);

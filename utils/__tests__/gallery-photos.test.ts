@@ -8,6 +8,7 @@ import {
   canSaveToGallery,
   countPhotosInGallery,
   GalleryPermissionError,
+  getRunningSave,
   savePhotosToGallery,
 } from '../gallery-photos';
 import { preparePetitionPhotoFiles } from '../petition-photos';
@@ -28,7 +29,12 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
   jest.mocked(requestPermissionsAsync).mockResolvedValue({ granted: true } as never);
-  jest.mocked(preparePetitionPhotoFiles).mockImplementation(async (all) => all.map(({ id }) => fileOf(id)));
+  // Like the real one: a photo that is not wanted has no file.
+  jest
+    .mocked(preparePetitionPhotoFiles)
+    .mockImplementation(async (all, isWanted = () => true) =>
+      all.map((one) => (isWanted(one) ? fileOf(one.id) : null)),
+    );
   jest.mocked(Asset.create).mockResolvedValue({} as never);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -129,6 +135,44 @@ it('counts only what reached the gallery, and tries the rest the next time', asy
   jest.mocked(Asset.create).mockClear();
   await expect(savePhotosToGallery(photos)).resolves.toBe(3);
   expect(created()).toEqual([fileOf('p1'), fileOf('p3')]);
+});
+
+it('does not download again the photos that are in the gallery', async () => {
+  await savePhotosToGallery([photo('p1')]);
+  const asked: [string, boolean][] = [];
+  jest.mocked(preparePetitionPhotoFiles).mockImplementationOnce(async (all, isWanted = () => true) =>
+    all.map((one) => {
+      asked.push([one.id, isWanted(one)]);
+      return isWanted(one) ? fileOf(one.id) : null;
+    }),
+  );
+  jest.mocked(Asset.create).mockClear();
+
+  await expect(savePhotosToGallery(photos)).resolves.toBe(3);
+
+  // All three are given, for their file names, and only the missing two are fetched.
+  expect(asked).toEqual([
+    ['p1', false],
+    ['p2', true],
+    ['p3', true],
+  ]);
+  expect(created()).toEqual([fileOf('p2'), fileOf('p3')]);
+});
+
+it('tells when a save is under way, however it ends', async () => {
+  expect(getRunningSave()).toBeNull();
+
+  jest.mocked(requestPermissionsAsync).mockResolvedValueOnce({ granted: false } as never);
+  const refused = savePhotosToGallery(photos);
+  const allowed = savePhotosToGallery(photos);
+  const running = getRunningSave();
+  expect(running).not.toBeNull();
+
+  await expect(refused).rejects.toBeInstanceOf(GalleryPermissionError);
+  // It waits for the last of them, and a refused one does not make it fail.
+  await running;
+  await expect(allowed).resolves.toBe(3);
+  expect(getRunningSave()).toBeNull();
 });
 
 it('counts the photos of each report by themselves', async () => {

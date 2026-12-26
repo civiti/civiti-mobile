@@ -51,6 +51,13 @@ async function writeSavedIds(ids: readonly string[]): Promise<void> {
 
 /** One save at a time: two at once would not see each other's photos, and save them twice. */
 let lastSave: Promise<unknown> = Promise.resolve();
+let runningSaves = 0;
+
+/**
+ * The saves that are under way, or null when there is none. It never rejects. The sheet that
+ * started a save may be closed before the save ends; the next one asks here.
+ */
+export const getRunningSave = (): Promise<unknown> | null => (runningSaves > 0 ? lastSave : null);
 
 async function saveNow(photos: readonly IssuePhotoResponse[], again: boolean): Promise<number> {
   const { granted } = await requestPermissionsAsync(true);
@@ -65,8 +72,9 @@ async function saveNow(photos: readonly IssuePhotoResponse[], again: boolean): P
     await writeSavedIds(remembered);
   }
   const inGallery = new Set(remembered);
-  // All of them go through here, because the name of a file comes from its place among them.
-  const files = await preparePetitionPhotoFiles(photos);
+  // All of them are given, because the name of a file comes from its place among them, but
+  // the ones that are in the gallery are not downloaded again.
+  const files = await preparePetitionPhotoFiles(photos, ({ id }) => !inGallery.has(id));
 
   const added: string[] = [];
   try {
@@ -106,6 +114,11 @@ export function savePhotosToGallery(
     () => saveNow(photos, again),
   );
   // The next one waits for this one, however it ends.
-  lastSave = save.catch(() => undefined);
+  runningSaves += 1;
+  lastSave = save
+    .catch(() => undefined)
+    .finally(() => {
+      runningSaves -= 1;
+    });
   return save;
 }

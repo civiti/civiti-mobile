@@ -121,17 +121,20 @@ async function mapAFewAtOnce<Item, Result>(
  * petition or to save to the gallery.
  *
  * Resolves to one entry for each photo, in their order: the file, or null for a photo that
- * could not be prepared.
+ * could not be prepared. `isWanted` leaves photos out without changing the place, and so the
+ * file name, of the others; their entry is null too.
  */
 export async function preparePetitionPhotoFiles(
   photos: readonly IssuePhotoResponse[],
+  isWanted: (photo: IssuePhotoResponse) => boolean = () => true,
 ): Promise<(string | null)[]> {
   if (photos.length === 0) return [];
   const today = Math.floor(Date.now() / DAY_MS);
   removeOldPhotos(today);
 
-  return mapAFewAtOnce(photos, async ({ id, url }, index) => {
-    if (!url) return null;
+  return mapAFewAtOnce(photos, async (photo, index) => {
+    const { id, url } = photo;
+    if (!url || !isWanted(photo)) return null;
     const folder = new Directory(getRoot(), String(today), encodeURIComponent(id));
     const attachment = new File(folder, Localization.email.petition.photoFileName(index + 1));
 

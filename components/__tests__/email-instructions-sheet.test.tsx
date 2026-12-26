@@ -3,12 +3,18 @@ import { createRef, useImperativeHandle, type ReactNode, type Ref } from 'react'
 
 import { EmailInstructionsSheet, type EmailInstructionsSheetRef } from '@/components/email-instructions-sheet';
 import { Localization } from '@/constants/localization';
-import { countPhotosInGallery, GalleryPermissionError, savePhotosToGallery } from '@/utils/gallery-photos';
+import {
+  countPhotosInGallery,
+  GalleryPermissionError,
+  getRunningSave,
+  savePhotosToGallery,
+} from '@/utils/gallery-photos';
 import { Linking } from 'react-native';
 
 jest.mock('@/utils/gallery-photos', () => ({
   GalleryPermissionError: class extends Error {},
   countPhotosInGallery: jest.fn(),
+  getRunningSave: jest.fn(),
   savePhotosToGallery: jest.fn(),
 }));
 
@@ -39,6 +45,7 @@ const open = (ready?: Promise<unknown>) => openWith(ready && { ready });
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(countPhotosInGallery).mockResolvedValue(0);
+  jest.mocked(getRunningSave).mockReturnValue(null);
 });
 const pressContinue = () =>
   fireEvent.press(screen.getByRole('button', { name: Localization.email.instructionsContinue }));
@@ -296,5 +303,44 @@ describe('opened again for another report', () => {
     expect(screen.queryByText(text.photosInGallery(1))).toBeNull();
     expect(screen.queryByText(text.photosInGallery(3))).toBeNull();
     expect(screen.getByRole('button', { name: text.savePhotos(1) })).toBeEnabled();
+  });
+});
+
+describe('opened again while the photos are still being saved', () => {
+  const text = Localization.email;
+  const photo = (id: string) => ({ id, url: `https://x/${id}.jpg`, description: null, isPrimary: false, createdAt: '' });
+  const photos = [photo('p1'), photo('p2'), photo('p3')];
+  const continueButton = () => screen.getByRole('button', { name: text.instructionsContinue });
+
+  it('opens no email before that save ends, and then shows what it saved', async () => {
+    let finishSave = () => undefined as void;
+    jest.mocked(getRunningSave).mockReturnValue(new Promise<void>((resolve) => (finishSave = resolve)));
+    const onContinue = await openWith({ photosToSave: photos });
+
+    expect(continueButton()).toBeDisabled();
+    expect(screen.getByRole('button', { name: text.savePhotos(3) })).toBeDisabled();
+    await pressContinue();
+    expect(onContinue).not.toHaveBeenCalled();
+    // Nothing is counted yet: the save has not written down what it put in the gallery.
+    expect(countPhotosInGallery).not.toHaveBeenCalled();
+
+    jest.mocked(countPhotosInGallery).mockResolvedValue(3);
+    await act(async () => finishSave());
+
+    expect(screen.getByText(text.photosInGallery(3))).toBeTruthy();
+    expect(continueButton()).toBeEnabled();
+    await pressContinue();
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for it on the way that attaches the photos too', async () => {
+    let finishSave = () => undefined as void;
+    jest.mocked(getRunningSave).mockReturnValue(new Promise<void>((resolve) => (finishSave = resolve)));
+    await openWith({ ready: Promise.resolve() });
+
+    expect(continueButton()).toBeDisabled();
+    await act(async () => finishSave());
+    expect(continueButton()).toBeEnabled();
+    expect(countPhotosInGallery).not.toHaveBeenCalled();
   });
 });
