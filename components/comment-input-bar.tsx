@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -11,13 +11,15 @@ import { useAuth } from '@/store/auth-context';
 import type { CommentResponse } from '@/types/comments';
 
 type CommentInputBarProps = {
+  /** Shown before the text field, on the same row. */
+  leading?: ReactNode;
   issueId: string;
   replyingTo: CommentResponse | null;
   onClearReply: () => void;
   onReplySuccess?: (parentCommentId: string) => void;
 };
 
-export function CommentInputBar({ issueId, replyingTo, onClearReply, onReplySuccess }: CommentInputBarProps) {
+export function CommentInputBar({ leading, issueId, replyingTo, onClearReply, onReplySuccess }: CommentInputBarProps) {
   const [text, setText] = useState('');
   const accent = useThemeColor({}, 'accent');
   const textSecondary = useThemeColor({}, 'textSecondary');
@@ -73,6 +75,7 @@ export function CommentInputBar({ issueId, replyingTo, onClearReply, onReplySucc
 
       {/* Input row */}
       <View style={styles.inputRow}>
+        {leading}
         <TextInput
           style={[
             styles.input,

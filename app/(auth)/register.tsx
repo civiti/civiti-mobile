@@ -14,7 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { LegalLink } from '@/components/legal-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,12 +23,12 @@ import {
 } from '@/components/ui/bottom-sheet';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TextInput } from '@/components/ui/text-input';
-import { TERMS_OF_SERVICE_URL } from '@/constants/api';
+import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
 import { EMAIL_REGEX, MIN_PASSWORD_LENGTH } from '@/constants/validation';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { performOAuthSignIn, signOut, signUp } from '@/services/auth';
+import { isNewAccount, performOAuthSignIn, signOut, signUp } from '@/services/auth';
 
 export default function RegisterScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -55,8 +55,8 @@ export default function RegisterScreen() {
   const [confirmationSent, setConfirmationSent] = useState(false);
   const [termsLoading, setTermsLoading] = useState(false);
 
-  // Holds the displayName to use after OAuth terms acceptance
-  const pendingOAuthNameRef = useRef<string>('');
+  // Who signed in with Google or Apple. `name` is what they gave, for when none is typed.
+  const accountRef = useRef({ id: '', name: '', isNew: false });
 
   const anyLoading = isLoading || oauthLoading !== null || termsLoading;
 
@@ -82,7 +82,7 @@ export default function RegisterScreen() {
       setError(Localization.auth.errors.invalidEmail);
       return false;
     }
-    if (password.trim().length < MIN_PASSWORD_LENGTH) {
+    if (password.length < MIN_PASSWORD_LENGTH) {
       setError(Localization.register.errors.passwordTooShort);
       return false;
     }
@@ -101,7 +101,7 @@ export default function RegisterScreen() {
     try {
       const { data, error: authError } = await signUp(
         email.trim(),
-        password.trim(),
+        password,
         { display_name: displayName.trim() },
       );
       if (authError) {
@@ -114,6 +114,9 @@ export default function RegisterScreen() {
         } else {
           setError(Localization.register.errors.signUpFailed);
         }
+      } else if (data.user?.identities?.length === 0) {
+        // Supabase doesn't call this an error, and sends no email to an address that has an account.
+        setError(Localization.register.errors.emailAlreadyRegistered);
       } else if (!data.session) {
         // Email confirmation required — don't navigate to profile yet
         setConfirmationSent(true);
@@ -134,10 +137,6 @@ export default function RegisterScreen() {
   const handleOAuth = useCallback(
     async (provider: 'google' | 'apple') => {
       setError(null);
-      if (!displayName.trim()) {
-        setError(Localization.register.errors.displayNameRequired);
-        return;
-      }
       setOauthLoading(provider);
       try {
         const { data, error: authError } = await performOAuthSignIn(provider);
@@ -146,7 +145,15 @@ export default function RegisterScreen() {
           setError(Localization.auth.errors.oauthFailed);
         } else if (data) {
           // OAuth succeeded — show terms confirmation before proceeding
-          pendingOAuthNameRef.current = displayName.trim();
+          const { id, user_metadata: metadata } = data.user;
+          const name: unknown = metadata.full_name;
+          accountRef.current = {
+            id,
+            name: typeof name === 'string' ? name.trim() : '',
+            // It stays new when the person signs in once more, after typing a missing name.
+            isNew:
+              isNewAccount(data.user) || (accountRef.current.isNew && accountRef.current.id === id),
+          };
           termsSheetRef.current?.expand();
         }
         // data=null + error=null means user cancelled — do nothing
@@ -157,22 +164,25 @@ export default function RegisterScreen() {
         setOauthLoading(null);
       }
     },
-    [displayName],
+    [],
   );
 
   const handleTermsAccept = useCallback(() => {
-    const name = pendingOAuthNameRef.current;
-    if (!name) {
-      setError(Localization.register.errors.displayNameRequired);
-      termsSheetRef.current?.close();
+    termsSheetRef.current?.close();
+    const { name: accountName, isNew } = accountRef.current;
+    if (!isNew) {
+      // The next screen would replace the public name, the place and the choices already saved.
+      if (next === 'new-issue') router.replace('/new-issue');
+      else router.dismissTo('/');
       return;
     }
-    termsSheetRef.current?.close();
-    router.push({
-      pathname: '/register-profile',
-      params: { displayName: name, next },
-    });
-  }, [next]);
+    const name = displayName.trim() || accountName;
+    if (!name) {
+      setError(Localization.register.errors.displayNameRequired);
+      return;
+    }
+    router.push({ pathname: '/register-profile', params: { displayName: name, next } });
+  }, [displayName, next]);
 
   const handleTermsDecline = useCallback(async () => {
     termsSheetRef.current?.close();
@@ -191,8 +201,11 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
       behavior="padding"
+      // On iOS the list moves by itself: this view would ignore that the window starts lower.
+      enabled={Platform.OS !== 'ios'}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + Spacing['3xl'], paddingBottom: insets.bottom + Spacing.lg },
@@ -313,7 +326,7 @@ export default function RegisterScreen() {
                 </Pressable>
               </View>
 
-              <PrivacyPolicyLink />
+              <LegalLink title={Localization.settings.privacyPolicy} url={PRIVACY_POLICY_URL} />
 
               {error && (
                 <View
@@ -335,46 +348,49 @@ export default function RegisterScreen() {
                 disabled={anyLoading}
               />
             </View>
-
-            {/* Link to login */}
-            <View style={styles.loginRow}>
-              <ThemedText type="body" style={{ color: textSecondary }}>
-                {Localization.register.hasAccount}{' '}
-              </ThemedText>
-              <Pressable
-                onPress={() => router.back()}
-                disabled={anyLoading}
-                hitSlop={12}
-                accessibilityRole="link"
-                accessibilityLabel={Localization.register.login}
-              >
-                <ThemedText type="link">{Localization.register.login}</ThemedText>
-              </Pressable>
-            </View>
           </>
         )}
+
+        {/* Link to login */}
+        <View style={styles.loginRow}>
+          <ThemedText type="body" style={{ color: textSecondary }}>
+            {Localization.register.hasAccount}{' '}
+          </ThemedText>
+          <Pressable
+            onPress={() => router.back()}
+            disabled={anyLoading}
+            hitSlop={12}
+            accessibilityRole="link"
+            accessibilityLabel={Localization.register.login}
+          >
+            <ThemedText type="link">{Localization.register.login}</ThemedText>
+          </Pressable>
+        </View>
       </ScrollView>
 
       {/* Terms confirmation bottom sheet (shown after OAuth success) */}
-      <ThemedBottomSheet ref={termsSheetRef} snapPoints={['35%']} enablePanDownToClose={false} backdropPressBehavior="none">
-        <View style={styles.termsSheet}>
-          <ThemedText type="h3">{Localization.register.termsPromptTitle}</ThemedText>
-          <ThemedText type="body">{Localization.register.termsPromptBody}</ThemedText>
-          <View style={styles.termsActions}>
-            <Button
-              variant="primary"
-              title={Localization.register.termsPromptAccept}
-              onPress={handleTermsAccept}
-              disabled={termsLoading}
-            />
-            <Button
-              variant="ghost"
-              title={Localization.register.termsPromptDecline}
-              onPress={handleTermsDecline}
-              isLoading={termsLoading}
-              disabled={termsLoading}
-            />
-          </View>
+      <ThemedBottomSheet
+        ref={termsSheetRef}
+        contentStyle={styles.termsSheet}
+        enablePanDownToClose={false}
+        backdropPressBehavior="none"
+      >
+        <ThemedText type="h3">{Localization.register.termsPromptTitle}</ThemedText>
+        <ThemedText type="body">{Localization.register.termsPromptBody}</ThemedText>
+        <View style={styles.termsActions}>
+          <Button
+            variant="primary"
+            title={Localization.register.termsPromptAccept}
+            onPress={() => void handleTermsAccept()}
+            isLoading={termsLoading}
+            disabled={termsLoading}
+          />
+          <Button
+            variant="ghost"
+            title={Localization.register.termsPromptDecline}
+            onPress={handleTermsDecline}
+            disabled={termsLoading}
+          />
         </View>
       </ThemedBottomSheet>
     </KeyboardAvoidingView>
@@ -427,7 +443,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   termsSheet: {
-    padding: Spacing.lg,
     gap: Spacing.lg,
   },
   termsActions: {

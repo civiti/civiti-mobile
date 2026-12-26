@@ -13,7 +13,7 @@ const issue = {
   photos: [{}, {}],
 } as IssueDetailResponse;
 
-it('writes the same petition as the website', () => {
+it('writes a petition that links to the photos', () => {
   expect(buildEmailParts({ authority, issue })).toEqual({
     to: 'p@x.ro',
     subject: 'Petiție - [NUMELE TĂU COMPLET] - Groapă în asfalt',
@@ -30,7 +30,7 @@ Copiii trec zilnic pe aici.
 
 Vă solicit să luați măsurile necesare pentru remedierea acestei probleme în cel mai scurt timp posibil.
 
-La prezenta petiție anexez 2 fotografii care documentează problema semnalată.
+Cele 2 fotografii care documentează problema pot fi văzute la adresa de mai jos.
 Documentație completă: https://civiti.ro/issue/abc
 
 Conform O.G. 27/2002, vă rog să îmi comunicați numărul de înregistrare al petiției și răspunsul în termenul legal de 30 de zile.

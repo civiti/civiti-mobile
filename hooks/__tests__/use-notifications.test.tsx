@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, Stack } from 'expo-router';
 import { act, renderRouter, screen } from 'expo-router/testing-library';
 import { useSyncExternalStore } from 'react';
-import { Alert, Text, type AlertButton } from 'react-native';
+import { Alert, Platform, Text, type AlertButton } from 'react-native';
 
 import { Localization } from '@/constants/localization';
 import { PUSH_PERMISSION_ASKED_KEY } from '@/constants/storage-keys';
@@ -10,6 +10,7 @@ import { useNotifications } from '@/hooks/use-notifications';
 import {
   getAndStorePushToken,
   getStoredPushToken,
+  hasNotificationPermission,
   isTokenRegistered,
   registerPushTokenWithBackend,
   requestNotificationPermission,
@@ -28,6 +29,7 @@ jest.mock('@/services/notifications', () => ({
   deregisterPushToken: jest.fn(),
   getAndStorePushToken: jest.fn(async () => 'token'),
   getStoredPushToken: jest.fn(async () => null),
+  hasNotificationPermission: jest.fn(async () => false),
   isTokenRegistered: jest.fn(async () => true),
   registerPushTokenWithBackend: jest.fn(async () => undefined),
   requestNotificationPermission: jest.fn(async () => true),
@@ -112,7 +114,7 @@ describe('the question about notifications', () => {
     await signIn();
     await pass(2000);
     await answer(text.permissionDeny);
-    expect(await wasAsked()).toBe('true');
+    expect(await wasAsked()).toBe('declined');
     await signIn();
     await pass(2000);
     expect(questions()).toHaveLength(2);
@@ -125,8 +127,68 @@ describe('the question about notifications', () => {
     await pass(2000);
     await answer(text.permissionAllow);
     expect(getAndStorePushToken).toHaveBeenCalledTimes(1);
-    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
     expect(await wasAsked()).toBe('true');
+  });
+
+  it.each(['ios', 'android'] as const)('leaves %s unregistered after a no, also when the phone allows it', async (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    jest.mocked(hasNotificationPermission).mockResolvedValue(true);
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    await answer(text.permissionDeny);
+    await signIn();
+    await pass(2000);
+    platform.restore();
+    jest.mocked(hasNotificationPermission).mockResolvedValue(false);
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+    expect(questions()).toHaveLength(1);
+  });
+
+  it.each(['ios', 'android'] as const)('registers %s later when it refused and its settings allow it by then', async (os) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    jest.mocked(requestNotificationPermission).mockResolvedValueOnce(false);
+    const { unmount } = await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    await answer(text.permissionAllow);
+    await unmount();
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+
+    const startAgain = async () => {
+      mockAuth.session = null;
+      const app2 = await renderRouter(app, { initialUrl: '/' });
+      await signIn();
+      await pass(2000);
+      await app2.unmount();
+    };
+    await startAgain();
+    expect(getAndStorePushToken).not.toHaveBeenCalled();
+
+    jest.mocked(hasNotificationPermission).mockResolvedValueOnce(true);
+    await startAgain();
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
+    platform.restore();
+    // Nobody is asked twice.
+    expect(questions()).toHaveLength(1);
+    expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['ios', 1],
+    ['android', 0],
+  ] as const)('after an answer kept by an older version, looks at the settings of %s', async (os, times) => {
+    // Older Android versions allow notifications without asking, so there the no counts.
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    await AsyncStorage.setItem(PUSH_PERMISSION_ASKED_KEY, 'true');
+    jest.mocked(hasNotificationPermission).mockResolvedValueOnce(true);
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    platform.restore();
+    expect(getAndStorePushToken).toHaveBeenCalledTimes(times);
+    expect(questions()).toHaveLength(0);
   });
 
   it('is not needed on a phone that is already registered', async () => {
@@ -135,8 +197,23 @@ describe('the question about notifications', () => {
     await renderRouter(app, { initialUrl: '/' });
     await signIn();
     await pass(2000);
-    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old');
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old', 'ana');
     expect(questions()).toHaveLength(0);
+  });
+
+  it('registers the phone again when another account signs in without signing out', async () => {
+    jest.mocked(getStoredPushToken).mockResolvedValue('old');
+    jest.mocked(isTokenRegistered).mockImplementation(async (userId) => userId === 'ana');
+    await renderRouter(app, { initialUrl: '/' });
+    await signIn();
+    await pass(2000);
+    expect(registerPushTokenWithBackend).not.toHaveBeenCalled();
+    await setSession({ user: { id: 'ion' } });
+    await pass(2000);
+    jest.mocked(getStoredPushToken).mockResolvedValue(null);
+    jest.mocked(isTokenRegistered).mockResolvedValue(true);
+    expect(registerPushTokenWithBackend).toHaveBeenCalledTimes(1);
+    expect(registerPushTokenWithBackend).toHaveBeenCalledWith('old', 'ion');
   });
 
   describe('for someone who is reporting', () => {
@@ -161,7 +238,7 @@ describe('the question about notifications', () => {
       await pass(1500);
       expect(questions()).toHaveLength(1);
       await answer(text.permissionAllow);
-      expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token');
+      expect(registerPushTokenWithBackend).toHaveBeenCalledWith('token', 'ana');
     });
 
     it('comes later when the flow is closed without a report', async () => {
@@ -180,7 +257,7 @@ describe('the question about notifications', () => {
       await pass(2000);
       expect(questions()).toHaveLength(1);
       await answer(text.permissionDeny);
-      expect(await wasAsked()).toBe('true');
+      expect(await wasAsked()).toBe('declined');
     });
 
     it('does not come over the camera of the next report', async () => {

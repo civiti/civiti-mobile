@@ -10,8 +10,6 @@ import {
 import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
 
-const SNAP_POINTS = ['35%'];
-
 type EmailPromptProps = {
   onConfirm: () => void;
   onDismiss: () => void;
@@ -20,26 +18,24 @@ type EmailPromptProps = {
 export const EmailPrompt = forwardRef<BottomSheetMethods, EmailPromptProps>(
   function EmailPrompt({ onConfirm, onDismiss }, ref) {
     return (
-      <ThemedBottomSheet ref={ref} snapPoints={SNAP_POINTS}>
-        <View style={styles.content}>
-          <ThemedText type="h2" style={styles.title}>
-            {Localization.email.promptTitle}
-          </ThemedText>
+      <ThemedBottomSheet ref={ref} contentStyle={styles.content}>
+        <ThemedText type="h2" style={styles.title}>
+          {Localization.email.promptTitle}
+        </ThemedText>
 
-          <View style={styles.buttons}>
-            <Button
-              title={Localization.email.promptYes}
-              variant="primary"
-              onPress={onConfirm}
-              style={styles.button}
-            />
-            <Button
-              title={Localization.email.promptNo}
-              variant="ghost"
-              onPress={onDismiss}
-              style={styles.button}
-            />
-          </View>
+        <View style={styles.buttons}>
+          <Button
+            title={Localization.email.promptYes}
+            variant="primary"
+            onPress={onConfirm}
+            style={styles.button}
+          />
+          <Button
+            title={Localization.email.promptNo}
+            variant="ghost"
+            onPress={onDismiss}
+            style={styles.button}
+          />
         </View>
       </ThemedBottomSheet>
     );
@@ -48,7 +44,6 @@ export const EmailPrompt = forwardRef<BottomSheetMethods, EmailPromptProps>(
 
 const styles = StyleSheet.create({
   content: {
-    padding: Spacing.lg,
     gap: Spacing['2xl'],
   },
   title: {

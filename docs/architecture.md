@@ -28,8 +28,8 @@ components/
   vote-button.tsx | photo-gallery.tsx | photo-grid.tsx | authority-card.tsx
   stat-card.tsx | badge-card.tsx | achievement-card.tsx | leaderboard-entry.tsx
   empty-state.tsx | error-state.tsx | loading-skeleton.tsx
-  email-prompt.tsx | filter-sheet.tsx
-  privacy-policy-link.tsx | report-form.tsx | issue-fields.tsx | enhance-text.tsx | place-picker.tsx | authority-picker.tsx | authority-sheet.tsx
+  email-prompt.tsx | filter-sheet.tsx | legal-link.tsx
+  report-form.tsx | issue-fields.tsx | enhance-text.tsx | place-picker.tsx | authority-picker.tsx | authority-sheet.tsx
                               # Shared by new-issue/ and issues/[id]/edit/
   new-issue/                  # Used only by the new report: camera, photo strip, map, autofill notes
 
@@ -197,8 +197,10 @@ civitimobile://new-issue           → New report (camera)
 civitimobile://my-issues           → Tab 3
 civitimobile://profile             → Tab 4
 civitimobile://leaderboard         → Leaderboard
-civitimobile://auth/callback       → Supabase OAuth
-civitimobile://auth/reset-password → Reset password
+civitimobile://auth/callback       → Supabase OAuth, or a password reset link
+
+A reset link opens /reset-password (app/+native-intent.tsx). On Android a Google sign-in ends with
+the same address. It is left to services/auth.ts while that sign-in is running.
 ```
 
 ## Environment

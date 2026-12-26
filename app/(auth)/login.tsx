@@ -1,25 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { LegalLink } from '@/components/legal-link';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { TextInput } from '@/components/ui/text-input';
+import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/constants/api';
 import { EMAIL_REGEX } from '@/constants/validation';
 import { Localization } from '@/constants/localization';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { performOAuthSignIn, signInWithEmail } from '@/services/auth';
+import { getAuthErrorMessage } from '@/utils/error-message';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -36,6 +39,7 @@ export default function LoginScreen() {
     else router.back();
   }, [next]);
 
+  const passwordRef = useRef<TextInputInstance>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +80,7 @@ export default function LoginScreen() {
       const { error: authError } = await signInWithEmail(trimmedEmail, password);
       if (authError) {
         console.warn('[auth] Email sign-in error:', authError.message);
-        setError(Localization.auth.errors.invalidCredentials);
+        setError(getAuthErrorMessage(authError));
       } else {
         leave();
       }
@@ -112,8 +116,11 @@ export default function LoginScreen() {
     <KeyboardAvoidingView
       style={[styles.flex, { backgroundColor }]}
       behavior="padding"
+      // On iOS the list moves by itself: this view would ignore that the window starts lower.
+      enabled={Platform.OS !== 'ios'}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + Spacing['3xl'], paddingBottom: insets.bottom + Spacing.lg },
@@ -144,6 +151,8 @@ export default function LoginScreen() {
               disabled={anyLoading}
             />
           )}
+          {/* These two also create an account, without the sign-up screen and its terms. */}
+          <LegalLink title={Localization.auth.termsNotice} url={TERMS_OF_SERVICE_URL} />
         </View>
 
         {/* Divider */}
@@ -167,9 +176,11 @@ export default function LoginScreen() {
             autoComplete="email"
             textContentType="emailAddress"
             returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             editable={!anyLoading}
           />
           <TextInput
+            ref={passwordRef}
             label={Localization.auth.passwordLabel}
             placeholder={Localization.placeholders.password}
             value={password}
@@ -231,7 +242,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
-        <PrivacyPolicyLink />
+        <LegalLink title={Localization.settings.privacyPolicy} url={PRIVACY_POLICY_URL} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -72,8 +72,8 @@ export function VoteButton({ issueId, hasVoted, voteCount }: VoteButtonProps) {
 
 const styles = StyleSheet.create({
   container: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

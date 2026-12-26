@@ -1,4 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '@/constants/api';
+import { TRIED_LINK_CODES_KEY } from '@/constants/storage-keys';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -111,6 +113,7 @@ export function signInWithEmail(email: string, password: string) {
   return supabase.auth.signInWithPassword({ email, password });
 }
 
+/** Opens the app. Supabase accepts only addresses from its own list, and of ours just this one. */
 const REDIRECT_URI = 'civitimobile://auth/callback';
 
 /** Extract OAuth params from both PKCE (?code=) and implicit (#access_token=) redirects. */
@@ -153,30 +156,41 @@ async function performNativeAppleSignIn() {
     return { data: null, error: new Error('No identity token returned from Apple') };
   }
 
-  const { error, data: { user, session } } = await supabase.auth.signInWithIdToken({
-    provider: 'apple',
-    token: credential.identityToken,
-  });
-
-  if (!error && user && credential.fullName) {
-    const nameParts: string[] = [];
-    if (credential.fullName.givenName) nameParts.push(credential.fullName.givenName);
-    if (credential.fullName.familyName) nameParts.push(credential.fullName.familyName);
-    if (nameParts.length > 0) {
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: {
-          full_name: nameParts.join(' '),
-          given_name: credential.fullName.givenName,
-          family_name: credential.fullName.familyName,
-        },
-      });
-      if (updateError) {
-        console.warn('[auth] Failed to save Apple user name:', updateError.message);
-      }
-    }
+  const appleToken = { provider: 'apple', token: credential.identityToken } as const;
+  const { givenName, familyName } = credential.fullName ?? {};
+  const fullName = [givenName, familyName].filter(Boolean).join(' ');
+  if (!fullName) {
+    const { data, error } = await supabase.auth.signInWithIdToken(appleToken);
+    return { data: data.session, error };
   }
 
-  return { data: session ?? null, error };
+  // Apple gives the name only the first time. The server takes the public name of a new account
+  // from the first token it sees, so the app gets its session only when the name is in it.
+  const { auth } = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: 'apple-sign-in' },
+  });
+  const { data: first, error } = await auth.signInWithIdToken(appleToken);
+  if (error) return { data: null, error };
+
+  let session = first.session;
+  const { error: updateError } = await auth.updateUser({
+    data: { full_name: fullName, given_name: givenName, family_name: familyName },
+  });
+  if (updateError) {
+    console.warn('[auth] Failed to save Apple user name:', updateError.message);
+  } else {
+    const { data: renewed } = await auth.refreshSession();
+    session = renewed.session ?? session;
+  }
+  const { data, error: sessionError } = await supabase.auth.setSession(session);
+  return { data: data.session, error: sessionError };
+}
+
+let hasOpenBrowserSignIn = false;
+
+/** Whether a sign-in in the browser is still running, up to the session it ends with. */
+export function isBrowserSignInOpen(): boolean {
+  return hasOpenBrowserSignIn;
 }
 
 /**
@@ -201,6 +215,7 @@ export async function performOAuthSignIn(provider: 'google' | 'apple') {
       };
     }
   }
+  hasOpenBrowserSignIn = true;
   try {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -250,7 +265,20 @@ export async function performOAuthSignIn(provider: 'google' | 'apple') {
       data: null,
       error: err instanceof Error ? err : new Error('OAuth sign-in failed'),
     };
+  } finally {
+    hasOpenBrowserSignIn = false;
   }
+}
+
+/** Longer than Supabase takes from making an account to its first sign-in, which is seconds. */
+const FIRST_SIGN_IN_MS = 60_000;
+
+/**
+ * Whether this sign-in made the account. Both times are Supabase's, so the phone's clock doesn't
+ * matter. When one is missing the account counts as existing, which keeps what it has saved.
+ */
+export function isNewAccount(user: User): boolean {
+  return Date.parse(user.last_sign_in_at ?? '') - Date.parse(user.created_at) < FIRST_SIGN_IN_MS;
 }
 
 /** Whether this phone can ask the user to confirm with Apple before their account is deleted. */
@@ -303,7 +331,30 @@ export function onAuthStateChange(
 }
 
 export function resetPassword(email: string) {
-  return supabase.auth.resetPasswordForEmail(email);
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo: REDIRECT_URI });
+}
+
+/**
+ * Signs in with the code from a reset link, to choose a new password. A code can be tried once,
+ * and only on the phone that asked for the link.
+ *
+ * `isReset` is false when there is no password to choose: the code ended a Google sign-in, which has
+ * the same address and can start the app afresh on Android, or it was tried before.
+ */
+export async function signInWithResetCode(code: string) {
+  // Android opens the app again with the link that first started it, even days and other links
+  // later. Trying its code once more would also make a newer link useless.
+  const stored = await AsyncStorage.getItem(TRIED_LINK_CODES_KEY).catch(() => null);
+  const tried = stored?.split(' ') ?? [];
+  if (tried.includes(code)) return { error: null, isReset: false };
+  await AsyncStorage.setItem(TRIED_LINK_CODES_KEY, [...tried, code].slice(-10).join(' ')).catch(
+    () => undefined,
+  );
+
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+  // auth-js remembers what it asked the code for. Its types leave this out.
+  const { redirectType } = data as { redirectType?: string | null };
+  return { error, isReset: redirectType === 'PASSWORD_RECOVERY' };
 }
 
 export function updatePassword(newPassword: string) {

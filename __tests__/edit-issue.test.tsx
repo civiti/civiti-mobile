@@ -43,7 +43,6 @@ jest.mock('@/utils/photo-upload', () => ({
   deleteTemporaryFile: jest.fn(),
 }));
 jest.mock('expo-image-picker', () => ({
-  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchImageLibraryAsync: jest.fn(),
 }));
 

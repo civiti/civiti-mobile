@@ -18,6 +18,7 @@ import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
 import { BrandColors } from '@/constants/theme';
 import { MAX_ISSUE_PHOTOS } from '@/constants/validation';
+import { isIpad, useIsWindowedIpad } from '@/hooks/use-is-windowed-ipad';
 import { useIssueDraft } from '@/store/issue-draft-context';
 import { getExifPosition } from '@/utils/device-position';
 import { withTimeout } from '@/utils/with-timeout';
@@ -50,6 +51,7 @@ export default function CameraScreen() {
   const [isCapturing, setIsCapturing] = useState(false);
   const [isTorchOn, setIsTorchOn] = useState(false);
   const isFocused = useIsFocused();
+  const isWindowed = useIsWindowedIpad();
   const cameraRef = useRef<CameraView>(null);
 
   // Two previews can't run at once. In the background expo-camera stops by itself.
@@ -202,7 +204,8 @@ export default function CameraScreen() {
         >
           {text.cameraTitle}
         </ThemedText>
-        {isCameraOn ? (
+        {/* Many iPads have no light, and nothing tells the app which ones do. */}
+        {isCameraOn && !isIpad() ? (
           <CameraIconButton
             icon={isTorchOn ? 'flashlight.on.fill' : 'flashlight.off.fill'}
             label={isTorchOn ? text.torchOff : text.torchOn}
@@ -227,6 +230,7 @@ export default function CameraScreen() {
         {isResuming && !isLoading && photoCount > 0 && (
           <CameraNotice message={text.draftFound} actionLabel={text.startOver} onAction={startOver} />
         )}
+        {isCameraOn && isWindowed && <CameraNotice message={text.cameraWindowed} />}
         {freePlaces <= 0 && <CameraNotice message={text.photoLimit(MAX_ISSUE_PHOTOS)} />}
         {permission?.granted === false && (
           <CameraMessage

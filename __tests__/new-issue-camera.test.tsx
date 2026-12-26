@@ -61,6 +61,11 @@ jest.mock('expo-camera', () => {
     },
   };
 });
+const mockIpad = { isIpad: false, isWindowed: false };
+jest.mock('@/hooks/use-is-windowed-ipad', () => ({
+  isIpad: () => mockIpad.isIpad,
+  useIsWindowedIpad: () => mockIpad.isWindowed,
+}));
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
   requestMediaLibraryPermissionsAsync: jest.fn(),
@@ -184,6 +189,7 @@ beforeEach(async () => {
 
   mockCamera.isAllowed = true;
   mockCamera.isSlow = false;
+  Object.assign(mockIpad, { isIpad: false, isWindowed: false });
   let shots = 0;
   mockCamera.takePictureAsync.mockImplementation(async () => ({ uri: `file://shot-${++shots}`, width: 4032 }));
   jest.mocked(getDevicePosition).mockResolvedValue(HERE);
@@ -285,6 +291,18 @@ describe('shooting', () => {
     await press(text.deletePhoto(1));
     expect(button(text.takePhoto)).toBeEnabled();
     expect(button(text.gallery)).toBeEnabled();
+  });
+
+  it('has no torch on an iPad, and says that the camera needs the full screen', async () => {
+    mockIpad.isIpad = true;
+    await open();
+    await waitFor(() => expect(button(text.takePhoto)).toBeEnabled());
+    expect(screen.queryByLabelText(text.torchOn)).toBeNull();
+    expect(screen.queryByText(text.cameraWindowed)).toBeNull();
+
+    mockIpad.isWindowed = true;
+    await shoot();
+    expect(await screen.findByText(text.cameraWindowed)).toBeTruthy();
   });
 
   it('switches the torch on and off', async () => {

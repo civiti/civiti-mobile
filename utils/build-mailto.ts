@@ -16,8 +16,8 @@ export type EmailParts = {
 const { petition } = Localization.email;
 
 /**
- * Build the petition email required by O.G. 27/2002, with the same text as the
- * website and the server. The user fills in the [ ] placeholders in their email app.
+ * Build the petition email required by O.G. 27/2002. The user fills in the [ ]
+ * placeholders in their email app.
  */
 export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailParts {
   const to = authority.email ?? '';
@@ -31,7 +31,7 @@ export function buildEmailParts({ authority, issue }: BuildMailtoParams): EmailP
 
   const photoCount = issue.photos?.length ?? 0;
   const photosSection =
-    photoCount > 0 ? `${petition.photosAttachment(photoCount)}\n` : '';
+    photoCount > 0 ? `${petition.photosNote(photoCount)}\n` : '';
 
   const authorityName = authority.name ?? petition.authorityFallback;
 

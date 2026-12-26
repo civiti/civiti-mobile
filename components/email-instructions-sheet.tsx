@@ -11,8 +11,6 @@ import { Localization } from '@/constants/localization';
 import { Spacing } from '@/constants/spacing';
 import { useThemeColor } from '@/hooks/use-theme-color';
 
-const SNAP_POINTS = ['55%'];
-
 export type EmailInstructionsSheetRef = {
   open: (onContinue: () => void) => void;
   close: () => void;
@@ -41,49 +39,44 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
       sheetRef.current?.close();
     }, []);
 
-    const handleSheetChange = useCallback((index: number) => {
-      if (index === -1 && pendingContinueRef.current) {
+    // Not onChange: it says nothing when the button is tapped while the sheet is still sliding up.
+    const handleClose = useCallback(() => {
+      if (pendingContinueRef.current) {
         pendingContinueRef.current = false;
         onContinueRef.current?.();
       }
     }, []);
 
     return (
-      <ThemedBottomSheet ref={sheetRef} snapPoints={SNAP_POINTS} onChange={handleSheetChange}>
-        <View style={styles.content}>
-          <ThemedText type="h3">{Localization.email.instructionsTitle}</ThemedText>
+      <ThemedBottomSheet ref={sheetRef} onClose={handleClose}>
+        <ThemedText type="h3">{Localization.email.instructionsTitle}</ThemedText>
 
-          <ThemedText type="body">{Localization.email.instructionsBody}</ThemedText>
+        <ThemedText type="body">{Localization.email.instructionsBody}</ThemedText>
 
-          <View style={styles.placeholders}>
-            {Localization.email.instructionsPlaceholders.map((item) => (
-              <ThemedText key={item} type="caption" style={{ color: textSecondary }}>
-                {item}
-              </ThemedText>
-            ))}
-          </View>
-
-          <ThemedText type="caption" style={{ color: textSecondary }}>
-            {Localization.email.instructionsNote}
-          </ThemedText>
-
-          <Button
-            title={Localization.email.instructionsContinue}
-            variant="primary"
-            onPress={handleContinue}
-            style={styles.button}
-          />
+        <View style={styles.placeholders}>
+          {Localization.email.instructionsPlaceholders.map((item) => (
+            <ThemedText key={item} type="caption" style={{ color: textSecondary }}>
+              {item}
+            </ThemedText>
+          ))}
         </View>
+
+        <ThemedText type="caption" style={{ color: textSecondary }}>
+          {Localization.email.instructionsNote}
+        </ThemedText>
+
+        <Button
+          title={Localization.email.instructionsContinue}
+          variant="primary"
+          onPress={handleContinue}
+          style={styles.button}
+        />
       </ThemedBottomSheet>
     );
   },
 );
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
   placeholders: {
     gap: Spacing.xs,
   },

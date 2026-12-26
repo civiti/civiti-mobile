@@ -7,6 +7,7 @@ import {
 } from 'react';
 import {
   AccessibilityInfo,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -92,6 +93,8 @@ export function ReportForm({
     showFirstGap: (gaps) => {
       const [[gap, message] = []] = Object.entries(gaps) as [DraftGap, string][];
       if (!gap || !message) return;
+      // Otherwise the list moves back to the text field that is still being written in.
+      Keyboard.dismiss();
       const { fields = 0, [gap]: position = 0 } = positions.current;
       const y = gap === 'authorities' ? position : fields + position;
       scrollView.current?.scrollTo({ y: Math.max(0, y - Spacing.lg), animated: true });

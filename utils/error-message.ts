@@ -1,7 +1,7 @@
 import { Localization } from '@/constants/localization';
 import { ApiError, AuthError, NetworkError } from '@/services/errors';
 
-const { errors } = Localization;
+const { auth, errors } = Localization;
 
 /**
  * Turn a failed request into a text for the user.
@@ -34,4 +34,13 @@ export function getErrorMessage(error: unknown, fallback: string = errors.generi
     default:
       return fallback;
   }
+}
+
+/** Why Supabase refused to sign someone in or to send an email. It returns these errors, it doesn't throw them. */
+export function getAuthErrorMessage(error: { code?: string; status?: number }): string {
+  if (error.status === 0) return errors.noConnection;
+  if (error.status === 429) return errors.tooManyRequests;
+  if (error.code === 'invalid_credentials') return auth.errors.invalidCredentials;
+  if (error.code === 'email_not_confirmed') return auth.errors.emailNotConfirmed;
+  return errors.generic;
 }

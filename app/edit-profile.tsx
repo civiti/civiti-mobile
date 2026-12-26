@@ -16,7 +16,6 @@ import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { Dropdown } from '@/components/ui/dropdown';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { TextInput } from '@/components/ui/text-input';
@@ -46,6 +45,7 @@ export default function EditProfileScreen() {
   const { data, isLoading, isError, refetch } = useProfile();
 
   const textColor = useThemeColor({}, 'text');
+  const textSecondary = useThemeColor({}, 'textSecondary');
   const backgroundColor = useThemeColor({}, 'background');
   const errorColor = useThemeColor({}, 'error');
   const errorMutedBg = useThemeColor({}, 'errorMuted');
@@ -66,6 +66,10 @@ export default function EditProfileScreen() {
       setResidenceType(rt as ResidenceType);
     }
   }
+
+  // The app offers only București, but the website lets people choose any place.
+  const county = data?.county || Localization.register.defaultCounty;
+  const city = data?.city || Localization.register.defaultCity;
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: updateUserProfile,
@@ -92,12 +96,12 @@ export default function EditProfileScreen() {
     setValidationError(null);
     save({
       displayName: trimmed,
-      county: Localization.register.defaultCounty,
-      city: Localization.register.defaultCity,
+      county,
+      city,
       district,
       residenceType: residenceType ?? undefined,
     });
-  }, [isPending, displayName, district, residenceType, save]);
+  }, [isPending, displayName, county, city, district, residenceType, save]);
 
   const handleBack = useCallback(() => {
     router.back();
@@ -140,27 +144,33 @@ export default function EditProfileScreen() {
               value={displayName}
               onChangeText={setDisplayName}
             />
+            <ThemedText type="caption" style={{ color: textSecondary }}>
+              {Localization.editProfile.displayNameNote}
+            </ThemedText>
           </View>
 
           {/* Location (read-only county/city) */}
           <View style={styles.section}>
             <TextInput
               label={Localization.editProfile.countyLabel}
-              value={Localization.register.defaultCounty}
+              value={county}
               editable={false}
             />
             <TextInput
               label={Localization.editProfile.cityLabel}
-              value={Localization.register.defaultCity}
+              value={city}
               editable={false}
             />
-            <Dropdown
-              label={Localization.editProfile.districtLabel}
-              placeholder={Localization.editProfile.districtPlaceholder}
-              options={DISTRICT_OPTIONS}
-              selectedValue={district}
-              onValueChange={setDistrict}
-            />
+            {city === Localization.register.defaultCity && (
+              <>
+                <ThemedText type="label">{Localization.editProfile.districtLabel}</ThemedText>
+                <RadioGroup
+                  options={DISTRICT_OPTIONS}
+                  selectedValue={district}
+                  onValueChange={setDistrict}
+                />
+              </>
+            )}
           </View>
 
           {/* Residence type */}

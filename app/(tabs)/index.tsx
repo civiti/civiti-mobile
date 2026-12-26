@@ -1,7 +1,7 @@
 import { ErrorBoundary, useRouter } from 'expo-router';
 import { useRef, useMemo, useState, useCallback } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
@@ -107,6 +107,7 @@ const keyExtractor = (item: IssueListResponse) => item.id;
 export default function IssuesScreen() {
   const router = useRouter();
   const accent = useThemeColor({}, 'accent');
+  const insets = useSafeAreaInsets();
   const background = useThemeColor({}, 'background');
 
   const [filters, setFilters] = useState<IssueFilters>({});
@@ -204,7 +205,7 @@ export default function IssuesScreen() {
 
   return (
     <>
-      <SafeAreaView style={[styles.container, { backgroundColor: background }]} edges={['top']}>
+      <View style={[styles.container, { backgroundColor: background, paddingTop: insets.top }]}>
         {header}
         {showOverlay && overlay}
         {hasData && (
@@ -228,7 +229,7 @@ export default function IssuesScreen() {
             contentContainerStyle={styles.listContent}
           />
         )}
-      </SafeAreaView>
+      </View>
       <FilterSheet
         sheetRef={filterSheetRef}
         appliedFilters={filters}
