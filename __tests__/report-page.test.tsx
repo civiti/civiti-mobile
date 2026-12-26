@@ -90,7 +90,7 @@ const composer: MailRoute = { kind: 'composer' };
 const gmail: MailRoute = { kind: 'link', app: { label: 'Gmail', probe: 'googlegmail://', buildUrl: () => '' } };
 let client: QueryClient;
 /** Opens the report as the server sends it, with a status in lower case. */
-async function openReport(status: string, author = 'ana') {
+async function openReport(status: string, author = 'ana', reportPhotos = [...photos, photoWithoutAddress]) {
   jest.mocked(apiClient).mockImplementation(async (path) =>
     String(path).endsWith('/comments')
       ? { items: [comment], totalItems: 1, page: 1, pageSize: 20, totalPages: 1 }
@@ -107,7 +107,7 @@ async function openReport(status: string, author = 'ana') {
           emailsSent: 0,
           createdAt: '2026-12-01T08:00:00Z',
           updatedAt: '2026-12-01T08:00:00Z',
-          photos: [...photos, photoWithoutAddress],
+          photos: reportPhotos,
           authorities: [{ authorityId: 'a1', name: 'Primăria', email: 'p@x.ro', isPredefined: true }],
           user: { id: author, name: 'Autor', photoUrl: null },
         },
@@ -173,7 +173,7 @@ describe('after the instructions', () => {
     jest.mocked(openEmail).mockResolvedValue('not-sent');
     await sendAndContinue();
 
-    expect(chooseMailRoute).toHaveBeenCalledWith({ files: true, composer: true });
+    expect(chooseMailRoute).toHaveBeenCalledWith({ photos: 1, composer: true });
     expect(preparePetition).toHaveBeenCalledTimes(1);
     expect(jest.mocked(preparePetition).mock.calls[0][0].authority.email).toBe('p@x.ro');
     expect(jest.mocked(preparePetition).mock.calls[0][0].route).toBe(composer);
@@ -225,17 +225,33 @@ describe('after the instructions', () => {
   });
 
   it('goes on by hand when the mail sheet was promised and did not come', async () => {
-    jest.mocked(openEmail).mockRejectedValueOnce(new ComposerUnavailableError());
+    jest.mocked(chooseMailRoute).mockResolvedValueOnce(composer).mockResolvedValueOnce(gmail);
+    jest.mocked(openEmail).mockRejectedValueOnce(new ComposerUnavailableError()).mockResolvedValue('left-app');
     await sendAndContinue();
-    await act(async () => undefined);
 
     // Asked again, this time without the mail sheet, and the instructions come back for that way.
+    await waitFor(() => expect(mockOpenInstructions).toHaveBeenCalledTimes(2));
     expect(jest.mocked(chooseMailRoute).mock.calls).toEqual([
-      [{ files: true, composer: true }],
-      [{ files: true, composer: false }],
+      [{ photos: 1, composer: true }],
+      [{ photos: 1, composer: false }],
     ]);
-    expect(mockOpenInstructions).toHaveBeenCalledTimes(2);
+    expect(instructionsOptions()).toEqual({ photosToSave: photos });
     expect(alert).not.toHaveBeenCalled();
+
+    const [onContinue] = mockOpenInstructions.mock.calls.at(-1)!;
+    await act(async () => onContinue());
+    expect(jest.mocked(openEmail).mock.calls.at(-1)![0]).toBe(gmail);
+    expect(jest.mocked(preparePetition).mock.calls.at(-1)![0].route).toBe(gmail);
+  });
+
+  it('asks about no photos for a report that has none with an address', async () => {
+    jest.mocked(chooseMailRoute).mockResolvedValue(gmail);
+    await openReport('active', 'ana', [photoWithoutAddress]);
+    await fireEvent.press(screen.getByText(Localization.authority.sendEmail));
+    await waitFor(() => expect(mockOpenInstructions).toHaveBeenCalled());
+
+    expect(chooseMailRoute).toHaveBeenCalledWith({ photos: 0, composer: true });
+    expect(instructionsOptions()).toEqual({ photosToSave: [] });
   });
 
   it('counts the email that the mail sheet says was sent, without asking', async () => {

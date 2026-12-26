@@ -57,6 +57,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     predictiveBackGestureEnabled: false,
     package: 'com.sorvas.civiti',
+    // expo-media-library declares it, and Android never saves to the gallery: it attaches
+    // the photos of a petition in any mail app.
+    blockedPermissions: ['android.permission.READ_MEDIA_VISUAL_USER_SELECTED'],
     intentFilters: [
       {
         action: 'VIEW',

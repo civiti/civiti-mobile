@@ -42,6 +42,51 @@ export async function countPhotosInGallery(photos: readonly IssuePhotoResponse[]
   return photos.filter((photo) => saved.has(photo.id)).length;
 }
 
+async function writeSavedIds(ids: readonly string[]): Promise<void> {
+  await AsyncStorage.setItem(
+    PHOTOS_IN_GALLERY_KEY,
+    JSON.stringify(ids.slice(-REMEMBERED_PHOTOS)),
+  ).catch((err) => console.warn('[gallery-photos] Remembering the saved photos failed:', err));
+}
+
+/** One save at a time: two at once would not see each other's photos, and save them twice. */
+let lastSave: Promise<unknown> = Promise.resolve();
+
+async function saveNow(photos: readonly IssuePhotoResponse[], again: boolean): Promise<number> {
+  const { granted } = await requestPermissionsAsync(true);
+  if (!granted) throw new GalleryPermissionError('Adding photos to the gallery is not allowed');
+
+  const wanted = new Set(photos.map((photo) => photo.id));
+  let remembered = await readSavedIds();
+  if (again) {
+    // The person says these are gone. They are forgotten before the try, so that a photo
+    // which then fails is not taken for one that is there.
+    remembered = remembered.filter((id) => !wanted.has(id));
+    await writeSavedIds(remembered);
+  }
+  const inGallery = new Set(remembered);
+  // All of them go through here, because the name of a file comes from its place among them.
+  const files = await preparePetitionPhotoFiles(photos);
+
+  const added: string[] = [];
+  try {
+    for (const [index, { id }] of photos.entries()) {
+      const file = files[index];
+      if (!file || inGallery.has(id)) continue;
+      try {
+        await Asset.create(file);
+        inGallery.add(id);
+        added.push(id);
+      } catch (err) {
+        console.warn('[gallery-photos] Photo', id, 'could not be saved:', err);
+      }
+    }
+  } finally {
+    if (added.length > 0) await writeSavedIds([...remembered, ...added]);
+  }
+  return photos.filter((photo) => inGallery.has(photo.id)).length;
+}
+
 /**
  * Puts the photos of a report in the gallery, as small JPEGs without metadata, and asks for
  * the permission to add photos when the person has not answered yet.
@@ -52,36 +97,15 @@ export async function countPhotosInGallery(photos: readonly IssuePhotoResponse[]
  *
  * Rejects with a `GalleryPermissionError` when the person said no.
  */
-export async function savePhotosToGallery(
+export function savePhotosToGallery(
   photos: readonly IssuePhotoResponse[],
   { again = false }: { again?: boolean } = {},
 ): Promise<number> {
-  const { granted } = await requestPermissionsAsync(true);
-  if (!granted) throw new GalleryPermissionError('Adding photos to the gallery is not allowed');
-
-  const remembered = await readSavedIds();
-  const inGallery = new Set(again ? [] : remembered);
-  // All of them go through here, because the name of a file comes from its place among them.
-  const files = await preparePetitionPhotoFiles(photos);
-
-  const added: string[] = [];
-  for (const [index, { id }] of photos.entries()) {
-    const file = files[index];
-    if (!file || inGallery.has(id)) continue;
-    try {
-      await Asset.create(file);
-      inGallery.add(id);
-      added.push(id);
-    } catch (err) {
-      console.warn('[gallery-photos] Photo', id, 'could not be saved:', err);
-    }
-  }
-
-  if (added.length > 0) {
-    const ids = [...remembered.filter((id) => !added.includes(id)), ...added].slice(-REMEMBERED_PHOTOS);
-    await AsyncStorage.setItem(PHOTOS_IN_GALLERY_KEY, JSON.stringify(ids)).catch((err) =>
-      console.warn('[gallery-photos] Remembering the saved photos failed:', err),
-    );
-  }
-  return photos.filter((photo) => inGallery.has(photo.id)).length;
+  const save = lastSave.then(
+    () => saveNow(photos, again),
+    () => saveNow(photos, again),
+  );
+  // The next one waits for this one, however it ends.
+  lastSave = save.catch(() => undefined);
+  return save;
 }

@@ -129,17 +129,17 @@ export async function canAttachFiles(): Promise<boolean> {
   return MailComposer.isAvailableAsync().catch(() => false);
 }
 
-function chooseRoute(routes: readonly MailRoute[]): Promise<MailRoute | null> {
+function chooseRoute(routes: readonly MailRoute[], photos: number): Promise<MailRoute | null> {
   const withFiles = routes.some((route) => route.kind === 'composer');
   return new Promise((resolve) => {
     ActionSheetIOS.showActionSheetWithOptions(
       {
         title: Localization.email.chooseApp,
         // Said once, so that nobody picks an app without knowing what it costs them.
-        message: withFiles ? Localization.email.chooseAppPhotosNote : undefined,
+        message: withFiles ? Localization.email.chooseAppPhotosNote(photos) : undefined,
         options: [
           ...routes.map((route) =>
-            route.kind === 'composer' ? Localization.email.mailWithPhotos : route.app.label,
+            route.kind === 'composer' ? Localization.email.mailWithPhotos(photos) : route.app.label,
           ),
           Localization.actions.cancel,
         ],
@@ -155,19 +155,19 @@ function chooseRoute(routes: readonly MailRoute[]): Promise<MailRoute | null> {
  * It comes before the instructions, because what the person has to do with the photos
  * depends on it.
  *
- * `files`: the email has files to carry. `composer: false` leaves out the way that takes
- * files, for a phone that offered it and then could not open it.
+ * `photos`: how many photos the email has to carry. `composer: false` leaves out the way
+ * that takes files, for a phone that offered it and then could not open it.
  *
  * Resolves to null when the person cancels, and rejects when no app can open an email.
  */
 export async function chooseMailRoute({
-  files,
+  photos,
   composer = true,
 }: {
-  files: boolean;
+  photos: number;
   composer?: boolean;
 }): Promise<MailRoute | null> {
-  const takesFiles = files && composer && (await canAttachFiles());
+  const takesFiles = photos > 0 && composer && (await canAttachFiles());
 
   // Android offers its own choice of mail apps, on both ways.
   if (Platform.OS !== 'ios') {
@@ -184,7 +184,7 @@ export async function chooseMailRoute({
   if (takesFiles) routes.unshift({ kind: 'composer' });
 
   if (routes.length === 0) throw new Error('No mail app available');
-  return routes.length === 1 ? routes[0] : chooseRoute(routes);
+  return routes.length === 1 ? routes[0] : chooseRoute(routes, photos);
 }
 
 async function openWithAttachments(email: Email, attachments: readonly string[]): Promise<ComposeOutcome> {

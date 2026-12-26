@@ -158,7 +158,7 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
       saveProblem === 'denied'
         ? Localization.email.savePermissionDenied
         : saveProblem === 'failed'
-          ? Localization.email.saveFailed
+          ? Localization.email.saveFailed(count)
           : allInGallery
             ? Localization.email.photosInGallery(count)
             : // Before the first try, some photos may be there from the petition to another authority.
@@ -206,14 +206,7 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
               </ThemedText>
             ) : null}
 
-            {saveProblem === 'denied' ? (
-              <Button
-                title={Localization.newIssue.openSettings}
-                variant="secondary"
-                onPress={() => void Linking.openSettings()}
-                style={styles.button}
-              />
-            ) : allInGallery ? (
+            {allInGallery ? (
               <Button
                 title={Localization.email.saveAgain}
                 variant="ghost"
@@ -230,6 +223,16 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
                 style={styles.button}
               />
             )}
+
+            {/* The save button stays: after a yes in Settings, a tap saves without starting over. */}
+            {saveProblem === 'denied' ? (
+              <Button
+                title={Localization.newIssue.openSettings}
+                variant="ghost"
+                size="small"
+                onPress={() => void Linking.openSettings()}
+              />
+            ) : null}
           </View>
         ) : null}
 
@@ -238,6 +241,9 @@ export const EmailInstructionsSheet = forwardRef<EmailInstructionsSheetRef>(
           variant="primary"
           onPress={handleContinue}
           isLoading={isWaiting}
+          // Opening the mail app sends Civiti to the background, where a save would stop halfway
+          // and its result would never be seen.
+          disabled={isSaving}
           style={styles.button}
         />
 

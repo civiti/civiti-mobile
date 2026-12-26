@@ -252,9 +252,12 @@ export const Localization = {
     preparingPhotos: 'Se pregătesc fotografiile...',
     onlyActive: 'Poți trimite emailul doar pentru o problemă activă, pe care o poate vedea oricine.',
     chooseApp: 'Alege aplicația de email',
-    chooseAppPhotosNote:
-      'Doar aplicația Mail primește fotografiile automat. În celelalte le atașezi tu, din galerie.',
-    mailWithPhotos: 'Mail (cu fotografiile atașate)',
+    chooseAppPhotosNote: (count: number) =>
+      count === 1
+        ? 'Doar aplicația Mail primește fotografia automat. În oricare alta o atașezi tu, din galerie.'
+        : 'Doar aplicația Mail primește fotografiile automat. În oricare alta le atașezi tu, din galerie.',
+    mailWithPhotos: (count: number) =>
+      count === 1 ? 'Mail (cu fotografia atașată)' : 'Mail (cu fotografiile atașate)',
     defaultApp: 'Aplicația de email implicită',
     instructionsTitle: 'Instrucțiuni importante',
     instructionsBody:
@@ -281,7 +284,10 @@ export const Localization = {
         ? `Doar o fotografie din ${count} este în galeria ta.`
         : `Doar ${saved} din ${count} fotografii sunt în galeria ta.`,
     saveAgain: 'Salvează din nou',
-    saveFailed: 'Fotografiile nu au putut fi salvate. Încearcă din nou.',
+    saveFailed: (count: number) =>
+      count === 1
+        ? 'Fotografia nu a putut fi salvată. Încearcă din nou.'
+        : 'Fotografiile nu au putut fi salvate. Încearcă din nou.',
     savePermissionDenied:
       'Civiti nu are voie să adauge fotografii în galerie. Poți permite asta din Setări.',
     // Petition template (O.G. 27/2002), the same as on the website except for the photos:

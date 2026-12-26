@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 
 import type { IssuePhotoResponse } from '@/types/issues';
 
-import { isEnoughToSend, preparePetitionPhotos } from '../petition-photos';
+import { isEnoughToSend, preparePetitionPhotoFiles, preparePetitionPhotos } from '../petition-photos';
 import { saveSmallerJpeg } from '../photo-upload';
 
 /** What is on the phone. */
@@ -138,6 +138,23 @@ it('leaves out a photo that cannot be downloaded or read, and keeps the others',
 
   // The next try downloads the failed ones again.
   await expect(preparePetitionPhotos([photo('p1')])).resolves.toEqual([`${root}/${TODAY}/p1/fotografie-1.jpg`]);
+});
+
+// The gallery save tells which photo each file is by its place.
+it('keeps the place of a photo that could not be prepared', async () => {
+  jest.mocked(File.downloadFileAsync).mockImplementationOnce(async () => {
+    throw new Error('UnableToDownload: 404');
+  });
+
+  const files = await preparePetitionPhotoFiles([photo('p1'), photo('p2'), photo('p3', null), photo('p4')]);
+
+  expect(files).toEqual([
+    null,
+    `${root}/${TODAY}/p2/fotografie-2.jpg`,
+    null,
+    `${root}/${TODAY}/p4/fotografie-4.jpg`,
+  ]);
+  await expect(preparePetitionPhotoFiles([])).resolves.toEqual([]);
 });
 
 it('reads a photo whose address has no ending as a JPEG', async () => {

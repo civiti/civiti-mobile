@@ -69,6 +69,55 @@ it('saves them again when the person asks, because they may have deleted them', 
   expect(JSON.parse((await AsyncStorage.getItem(PHOTOS_IN_GALLERY_KEY))!)).toEqual(['p1', 'p2', 'p3']);
 });
 
+it('does not take a photo for saved when saving it again failed', async () => {
+  await savePhotosToGallery(photos);
+  // The person deleted them from the gallery and asks again; this time p2 does not get there.
+  jest.mocked(Asset.create).mockReset();
+  jest
+    .mocked(Asset.create)
+    .mockResolvedValueOnce({} as never)
+    .mockRejectedValueOnce(new Error('no space'))
+    .mockResolvedValue({} as never);
+
+  await expect(savePhotosToGallery(photos, { again: true })).resolves.toBe(2);
+  await expect(countPhotosInGallery(photos)).resolves.toBe(2);
+
+  jest.mocked(Asset.create).mockClear();
+  await expect(savePhotosToGallery(photos)).resolves.toBe(3);
+  expect(created()).toEqual([fileOf('p2')]);
+});
+
+it('forgets them all when saving again brought none, and leaves other reports alone', async () => {
+  await savePhotosToGallery([...photos, photo('other')]);
+  jest.mocked(preparePetitionPhotoFiles).mockResolvedValueOnce([null, null, null]);
+
+  await expect(savePhotosToGallery(photos, { again: true })).resolves.toBe(0);
+  await expect(countPhotosInGallery(photos)).resolves.toBe(0);
+  await expect(countPhotosInGallery([photo('other')])).resolves.toBe(1);
+});
+
+it('saves each photo once when two saves are asked for at the same time', async () => {
+  const [first, second] = await Promise.all([savePhotosToGallery(photos), savePhotosToGallery(photos)]);
+
+  expect([first, second]).toEqual([3, 3]);
+  expect(created()).toEqual(['p1', 'p2', 'p3'].map(fileOf));
+});
+
+it('keeps the photos of two reports that are saved at the same time', async () => {
+  const other = [photo('q1'), photo('q2')];
+  await Promise.all([savePhotosToGallery(photos), savePhotosToGallery(other)]);
+
+  await expect(countPhotosInGallery(photos)).resolves.toBe(3);
+  await expect(countPhotosInGallery(other)).resolves.toBe(2);
+});
+
+it('saves again after a save that was not allowed', async () => {
+  jest.mocked(requestPermissionsAsync).mockResolvedValueOnce({ granted: false } as never);
+  await expect(savePhotosToGallery(photos)).rejects.toBeInstanceOf(GalleryPermissionError);
+
+  await expect(savePhotosToGallery(photos)).resolves.toBe(3);
+});
+
 it('counts only what reached the gallery, and tries the rest the next time', async () => {
   // p1 could not be downloaded, and the gallery refuses p3.
   jest.mocked(preparePetitionPhotoFiles).mockResolvedValueOnce([null, fileOf('p2'), fileOf('p3')]);

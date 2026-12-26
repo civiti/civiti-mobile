@@ -704,7 +704,7 @@ export default function IssueDetailScreen() {
 
         // The way comes first: what the instructions say about the photos depends on it.
         const start = (composer: boolean) => {
-          chooseMailRoute({ files: photos.length > 0, composer })
+          chooseMailRoute({ photos: photos.length, composer })
             .then((route) => {
               if (!route) return;
 

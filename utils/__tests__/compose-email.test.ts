@@ -90,7 +90,7 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('mailto:');
       const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 
-      await expect(chooseMailRoute({ files: false })).resolves.toEqual(defaultApp);
+      await expect(chooseMailRoute({ photos: 0 })).resolves.toEqual(defaultApp);
       expect(sheet).not.toHaveBeenCalled();
       // The mail sheet would add nothing: there is nothing to attach.
       expect(MailComposer.isAvailableAsync).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('mailto:', 'ms-outlook:');
       const sheet = pick('Outlook');
 
-      await expect(chooseMailRoute({ files: false })).resolves.toEqual(linkTo('Outlook'));
+      await expect(chooseMailRoute({ photos: 0 })).resolves.toEqual(linkTo('Outlook'));
       expect(offered(sheet).options).toEqual([
         Localization.email.defaultApp,
         'Outlook',
@@ -115,29 +115,38 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('mailto:');
       const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 
-      await expect(chooseMailRoute({ files: true })).resolves.toEqual(composer);
+      await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(composer);
       expect(sheet).not.toHaveBeenCalled();
     });
 
     it('offers the mail sheet first, and says which choice carries the photos', async () => {
       mockInstalled('mailto:', 'googlegmail:', 'ms-outlook:');
-      const sheet = pick(Localization.email.mailWithPhotos);
+      const sheet = pick(Localization.email.mailWithPhotos(3));
 
-      await expect(chooseMailRoute({ files: true })).resolves.toEqual(composer);
+      await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(composer);
       // No "default app" here: it would mostly be Mail again, without the photos.
       expect(offered(sheet).options).toEqual([
-        Localization.email.mailWithPhotos,
+        Localization.email.mailWithPhotos(3),
         'Gmail',
         'Outlook',
         Localization.actions.cancel,
       ]);
-      expect(offered(sheet).message).toBe(Localization.email.chooseAppPhotosNote);
+      expect(offered(sheet).message).toBe(Localization.email.chooseAppPhotosNote(3));
+    });
+
+    it('speaks of one photo when the report has one', async () => {
+      mockInstalled('mailto:', 'googlegmail:');
+      const sheet = pick('Gmail');
+
+      await chooseMailRoute({ photos: 1 });
+      expect(offered(sheet).options[0]).toBe('Mail (cu fotografia atașată)');
+      expect(offered(sheet).message).toContain('primește fotografia automat');
     });
 
     it('lets the person pick another app, which will not carry them', async () => {
       mockInstalled('mailto:', 'googlegmail:');
       pick('Gmail');
-      await expect(chooseMailRoute({ files: true })).resolves.toEqual(linkTo('Gmail'));
+      await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(linkTo('Gmail'));
     });
 
     // Someone who removed Apple's Mail app, or never added an account to it.
@@ -146,7 +155,7 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('googlegmail:');
       const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
 
-      await expect(chooseMailRoute({ files: true })).resolves.toEqual(linkTo('Gmail'));
+      await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(linkTo('Gmail'));
       expect(sheet).not.toHaveBeenCalled();
     });
 
@@ -155,7 +164,7 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('mailto:', 'googlegmail:');
       const sheet = pick('Gmail');
 
-      await chooseMailRoute({ files: true });
+      await chooseMailRoute({ photos: 3 });
       expect(offered(sheet).options).toEqual([Localization.email.defaultApp, 'Gmail', Localization.actions.cancel]);
       expect(offered(sheet).message).toBeUndefined();
     });
@@ -164,7 +173,7 @@ describe('choosing how the email opens, on an iPhone', () => {
       mockInstalled('mailto:', 'googlegmail:');
       const sheet = pick('Gmail');
 
-      await chooseMailRoute({ files: true, composer: false });
+      await chooseMailRoute({ photos: 3, composer: false });
       expect(offered(sheet).options).toEqual([Localization.email.defaultApp, 'Gmail', Localization.actions.cancel]);
       expect(MailComposer.isAvailableAsync).not.toHaveBeenCalled();
     });
@@ -176,13 +185,13 @@ describe('choosing how the email opens, on an iPhone', () => {
       .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
       .mockImplementation((options, callback) => callback(options.cancelButtonIndex!));
 
-    await expect(chooseMailRoute({ files: false })).resolves.toBeNull();
+    await expect(chooseMailRoute({ photos: 0 })).resolves.toBeNull();
   });
 
   it('fails when there is no mail app', async () => {
     noMailAccount();
     mockInstalled();
-    await expect(chooseMailRoute({ files: true })).rejects.toThrow('No mail app available');
+    await expect(chooseMailRoute({ photos: 3 })).rejects.toThrow('No mail app available');
   });
 });
 
@@ -190,14 +199,14 @@ describe('choosing how the email opens, on Android', () => {
   beforeEach(() => onPlatform('android'));
 
   it('attaches the photos in whatever mail app the person picks there', async () => {
-    await expect(chooseMailRoute({ files: true })).resolves.toEqual(composer);
+    await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(composer);
   });
 
   it('opens a link when there is nothing to attach, or no mail app that takes files', async () => {
-    await expect(chooseMailRoute({ files: false })).resolves.toEqual(defaultApp);
+    await expect(chooseMailRoute({ photos: 0 })).resolves.toEqual(defaultApp);
 
     noMailAccount();
-    await expect(chooseMailRoute({ files: true })).resolves.toEqual(defaultApp);
+    await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(defaultApp);
   });
 });
 
@@ -283,7 +292,7 @@ describe('whether files can be attached', () => {
     onPlatform('web');
     await expect(canAttachFiles()).resolves.toBe(false);
     expect(MailComposer.isAvailableAsync).not.toHaveBeenCalled();
-    await expect(chooseMailRoute({ files: true })).resolves.toEqual(defaultApp);
+    await expect(chooseMailRoute({ photos: 3 })).resolves.toEqual(defaultApp);
   });
 });
 
