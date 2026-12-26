@@ -29,6 +29,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // buttons, such as the photo picker's, in Romanian.
       CFBundleDevelopmentRegion: 'ro',
       CFBundleLocalizations: ['ro'],
+      // utils/gallery-photos.ts only adds photos. Without this text iOS closes the app when it asks.
+      NSPhotoLibraryAddUsageDescription:
+        'Civiti salvează în galerie fotografiile unei probleme, ca să le poți atașa la emailul către autorități.',
       // Mail apps utils/compose-email.ts looks for
       LSApplicationQueriesSchemes: [
         'mailto',
@@ -54,6 +57,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     predictiveBackGestureEnabled: false,
     package: 'com.sorvas.civiti',
+    // expo-media-library declares it, and Android never saves to the gallery: it attaches
+    // the photos of a petition in any mail app.
+    blockedPermissions: ['android.permission.READ_MEDIA_VISUAL_USER_SELECTED'],
     intentFilters: [
       {
         action: 'VIEW',

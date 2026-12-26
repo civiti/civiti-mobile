@@ -267,12 +267,14 @@ The "Creează" tab opens the flow full screen, over the tabs. Without a session 
 ## Email Campaign Flow
 
 1. User taps "Trimite email" on an authority (in Issue Detail)
-2. App constructs `mailto:` URI:
+2. App writes the petition (`utils/build-mailto.ts`):
    - **To**: `authority.email`
-   - **Subject**: `[URGENT] Sesizare cetățenească - {issue.title} - {issue.district}, București`
-   - **Body**: Romanian template (see below)
-3. Opens native email client via `Linking.openURL(mailto)`
-4. On return to app, show prompt: "Ai trimis emailul?" (Da / Nu buttons)
+   - **Subject** and **Body**: the petition of O.G. 27/2002 in `Localization.email.petition`, which replaced the template below
+3. Opens the email with no link in the text (authorities set aside petitions that send them to a website). The photos travel in one of two ways:
+   - **Attached by the app** (`expo-mail-composer`): on Android in any mail app, and on iOS in Apple's mail sheet, for people with an account in Apple's Mail app.
+   - **Attached by hand**: other mail apps on iOS take only a link (`Linking.openURL`), which carries no files. The instructions offer to save the photos to the gallery (`expo-media-library`, add-only permission), and the person attaches them in the mail app.
+   On iOS the person chooses the mail app before the instructions, because they differ.
+4. The mail sheet of iOS says whether the email was sent. After any other mail app, on return to app, show prompt: "Ai trimis emailul?" (Da / Nu buttons)
 5. If "Da" → `POST /api/issues/{id}/email-sent` with `{ targetAuthority: authority.email }` → show points earned toast
 6. Requires auth (use `requireAuth` wrapper)
 
